@@ -26,7 +26,7 @@
 
 nDev is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package that adds developer controls to a Gen5W head unit: Wi-Fi and ADB after restart, opt-in Developer launch on power-on, continuous USB log capture, screenshots, a diagnostic bundle, service/storage/network views, keep-awake, and reboot. It is its own app (`id=ndev`) and does not change `hmg_nemesis`.
 
-**nDev 0.2.8 (in development)** uses the package ID `ndev`. The package accepts any supported unit (`os=any`, `models=any`) and requires NEMESIS 1.18.0 or later (`depends=usb-handler@>=1.18.0`). Check [compatibility](#compatibility) before installing. GitHub's **Download ZIP** contains source code, not a NEMESIS package.
+**nDev 1.0.0** uses the package ID `ndev`. The package accepts any supported unit (`os=any`, `models=any`) and requires NEMESIS 1.18.0 or later (`depends=usb-handler@>=1.18.0`). Check [compatibility](#compatibility) before installing. GitHub's **Download ZIP** contains source code, not a NEMESIS package.
 
 ## Tabs and features
 
@@ -73,7 +73,7 @@ The old **Larger logcat buffers** row has been removed from the UI because the G
 
 Build the package, then install `dist/ndev.zip` like any NEMESIS package (from USB or with `nemesis install`). The package registers the app `com.nemesis.ndev/.MainActivity` and one root service, `ndev/ndevd`.
 
-After install, NEMESIS starts `svc/ndevd.sh` at boot and restarts it if it crashes. Uninstall stops capture and restores owned ADB, logcat and keep-awake settings without switching live Wi-Fi. NEMESIS runs the **previous version's** uninstall hook on update. Updating can disconnect ADB, reset toggles and, on older versions, turn Wi-Fi off.
+After install, NEMESIS starts `svc/ndevd.sh` at boot and restarts it if it crashes. Uninstall stops capture and restores owned ADB, logcat and keep-awake settings without switching live Wi-Fi. An update keeps your toggles, ADB, logcat size and keep-awake, and always switches the Wi-Fi option off. NEMESIS runs the **previous version's** uninstall hook on update, so updating from a version before 1.0.0 still resets the toggles and can disconnect ADB.
 
 ## Build
 

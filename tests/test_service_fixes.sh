@@ -220,4 +220,23 @@ done < "$POST_DATA/settings"
 [ "$found" = 1 ] || fail "post.sh default settings missing stay_awake=0"
 [ "$found_mute" = 1 ] || fail "post.sh default settings missing mute_shot=1"
 
+# preun.sh: an update (incoming version staged) keeps settings and owned markers but disarms
+# Wi-Fi; an uninstall clears everything.
+UN_DATA=$TMP/undata
+mkdir -p "$UN_DATA" "$TMP/stage"
+run_preun() {
+    (cd "$ROOT" && NDEV_DATA_DIR="$UN_DATA" NDEV_PATH="$BIN:$PATH" NDEV_SETTINGS="$BIN/settings" \
+        NDEV_SVC="$BIN/svc" NDEV_BOOT_FILE=/dev/null NDEV_STAGE="$1" sh scripts/preun.sh) || fail "preun.sh failed"
+}
+echo adb_tcp=1 > "$UN_DATA/settings"
+: > "$UN_DATA/adb_tcp_owned"; : > "$UN_DATA/wifi.armed"; printf '2\n' > "$UN_DATA/stay_prev"
+: > "$CALL_LOG"
+run_preun "$TMP/stage"
+[ -s "$UN_DATA/settings" ] && [ -e "$UN_DATA/adb_tcp_owned" ] || fail "update dropped settings or the ADB marker"
+[ -e "$UN_DATA/stay_prev" ] && [ ! -s "$CALL_LOG" ] || fail "update reverted keep-awake"
+[ ! -e "$UN_DATA/wifi.armed" ] || fail "update kept the Wi-Fi arming stamp"
+run_preun "$TMP/nostage"
+[ ! -e "$UN_DATA/settings" ] && [ ! -e "$UN_DATA/adb_tcp_owned" ] || fail "uninstall left settings or the ADB marker"
+assert_log_has "settings put global stay_on_while_plugged_in 2"
+
 echo "service fixes checks passed"
