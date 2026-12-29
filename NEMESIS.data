@@ -1,0 +1,30 @@
+[nemesis]
+version=1.2
+id=ndev
+name=nDev
+favicon=files/icon.png
+type=application,service
+package-version=0.2.8
+short-desc="Developer tools: tabs, USB logs, status, diagnostics, power."
+detailed-desc="nDev adds tabs for boot toggles, USB logs and screenshots, status, diagnostics, storage bars, and power controls on any NEMESIS Gen5W unit."
+changelog="Wi-Fi arms for next boot only; finish handoff; fuller USB trace"
+os=any
+models=any
+depends=usb-handler@>=1.18.0
+postinstall=scripts/post.sh
+preuninstall=scripts/preun.sh
+
+; Launch opens the nDev app: boot toggles, auto-open, USB log capture, diagnostic bundle and status.
+[app.0]
+kind=apk
+path=app/nDev.apk
+package=com.nemesis.ndev
+component=com.nemesis.ndev/.MainActivity
+
+; Root service: applies boot toggles, watches settings and records logs to a USB drive.
+[service.0]
+name=ndevd
+kind=sh
+path=svc/ndevd.sh
+uid=root
+mode=restart

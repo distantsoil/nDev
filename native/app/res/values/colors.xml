@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#ff12181a</color>
+    <color name="bg2">#ff0d1214</color>
+    <color name="line">#ff253034</color>
+    <color name="ink">#ffffffff</color>
+    <color name="sub">#ff8d9a9f</color>
+    <color name="dim">#ff5f6c71</color>
+    <color name="acc">#ff85deed</color>
+    <color name="slate">#ff62797f</color>
+    <color name="sh">#ff8aa1a7</color>
+    <color name="amber">#ffe9a23b</color>
+    <color name="card">#ff1a1d1e</color>
+    <color name="pbd">#ff2c3437</color>
+    <color name="btn1">#ff272f33</color>
+    <color name="btn2">#ff14191b</color>
+
+    <style name="Theme.nDev" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+</resources>
