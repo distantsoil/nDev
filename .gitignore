@@ -1,0 +1,6 @@
+native/app/out/
+native/app/.ndev.keystore
+dist/
+*.idsig
+__pycache__/
+*.pyc
