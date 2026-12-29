@@ -3,6 +3,7 @@
 #   ndevd.sh            run as the NEMESIS service (svc/ndevd.sh, mode=restart)
 #   ndevd.sh stop       stop the capture children; used during uninstall
 #   ndevd.sh restore    stop children and restore ADB/logcat; leave live Wi-Fi alone
+#   ndevd.sh restore update   same, but keep the settings and what they switched on
 #
 # Settings live in /data/nemesis/ndev/settings as key=0|1 lines, written by the app through
 # `nemesis root -c`. This service polls the file, applies changes and records logs to a USB
@@ -635,6 +636,8 @@ restore_all() {
     rm -f "$D/wifi.armed"
     # The hotspot marker goes only when the value is back: an update can still retry it.
     for f in wifi.stop wifi.pending wifi.done; do rm -f "$D/$f"; done
+    # An update keeps the settings, ADB, logcat size and keep-awake for the new version's service.
+    [ "${1:-}" != update ] || return 0
     if [ -e "$ADB_USB_MARK" ]; then
         "$N" adb usb-off >/dev/null 2>&1
         rm -f "$ADB_USB_MARK"
@@ -664,7 +667,7 @@ case "$1" in
         exit 0
         ;;
     restore)
-        restore_all
+        restore_all "${2:-}"
         exit 0
         ;;
 esac

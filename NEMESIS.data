@@ -4,10 +4,10 @@ id=ndev
 name=nDev
 favicon=files/icon.png
 type=application,service
-package-version=0.2.8
+package-version=1.0.0
 short-desc="Developer tools: tabs, USB logs, status, diagnostics, power."
 detailed-desc="nDev adds tabs for boot toggles, USB logs and screenshots, status, diagnostics, storage bars, and power controls on any NEMESIS Gen5W unit."
-changelog="Wi-Fi arms for next boot only; finish handoff; fuller USB trace"
+changelog="First release. Updates keep your settings and ADB."
 os=any
 models=any
 depends=usb-handler@>=1.18.0
