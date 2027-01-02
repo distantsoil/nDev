@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
             case Ndev.RECORD:
                 return recordStatus(on);
             case STOP:
-                return on(Ndev.RECORD) && "recording".equals(live("Recording"))
+                return on(Ndev.RECORD) && recording()
                         ? new Status("", getString(R.string.record_stop_sum), OFF) : null;
             case Ndev.MUTE_SHOT:
                 return new Status(onOff(on), muteDetail(), on ? ON : OFF);
@@ -410,10 +410,15 @@ public class MainActivity extends Activity {
         return on(Ndev.ADB_USB) || "on".equals(live("AdbUsb"));
     }
 
+    private boolean recording() {
+        String now = live("Recording");
+        return "recording".equals(now) || "partial".equals(now);
+    }
+
     private Status recordStatus(boolean on) {
         String now = live("Recording");
         if (!on) {
-            return new Status(getString("recording".equals(now) ? R.string.record_stopping : R.string.state_off),
+            return new Status(getString(recording() ? R.string.record_stopping : R.string.state_off),
                     getString(R.string.record_sum), OFF);
         }
         switch (now) {
@@ -427,6 +432,8 @@ public class MainActivity extends Activity {
                     d.append(" · ").append(getString(R.string.usb_free, live("UsbFree")));
                 }
                 return new Status(getString(R.string.record_active), d.toString(), ON);
+            case "partial":
+                return new Status(getString(R.string.record_partial), getString(R.string.record_partial_sum), WARN);
             case "low_space":
                 return new Status(getString(R.string.record_stopped), getString(R.string.record_low), WARN);
             case "capped":
