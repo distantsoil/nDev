@@ -502,7 +502,7 @@ status() {
         NDEV_IPTABLES="$BIN/iptables" NDEV_TEE="$TMP/tee" sh "$ROOT/bin/ndev-status.sh" "$@"
 }
 mkdir -p "$TMP/tee"
-contains "$(status)" "OP-TEE|Not detected" || fail "OP-TEE found without a device"
+contains "$(status)" "TEE device|Not listed" || fail "TEE found without a device"
 mkdir "$TMP/tee/tee0"
 # Opening it can start a log dump that resets the board.
 if grep -rn '/dev/tee' "$ROOT/bin" "$ROOT/svc" "$ROOT/scripts" "$ROOT/native/app/src"; then fail "nDev must not touch the TEE device"; fi
@@ -528,7 +528,7 @@ Update backup|Present, version 1.18.0
 Wrapper|Installed
 Outputs|1 mounted, 1 farmed
 Safe mode|Off
-OP-TEE|Detected
+TEE device|Listed
 #System
 Connections|Wi-Fi on, ADB over USB on, ADB over Wi-Fi on
 Storage|639 MB free on /data

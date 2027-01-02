@@ -339,18 +339,18 @@ custom_chains() {
     done
 }
 
-# Only whether Linux lists an OP-TEE device. NEVER open that device or ask OP-TEE for its log:
-# the dump does not stop by itself and usually resets the whole board.
+# Only whether Linux lists a TEE device; the name does not tell whether it is OP-TEE. NEVER open that
+# device or ask OP-TEE for its log: the dump does not stop by itself and usually resets the whole board.
 tee_state() {
     for f in "$TEE"/tee*; do
-        [ ! -e "$f" ] || { echo Detected; return; }
+        [ ! -e "$f" ] || { echo Listed; return; }
     done
-    echo "Not detected"
+    echo "Not listed"
 }
 
 platform_text() {
     echo "#Platform"
-    echo "OP-TEE|$(tee_state)"
+    echo "TEE device|$(tee_state)"
     echo "Interfaces|$(interfaces | csv)"
     echo "Saved Wi-Fi|$(saved_radio wifi_on)"
     echo "Saved hotspot|$(saved_radio wifi_ap_on)"
