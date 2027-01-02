@@ -846,6 +846,10 @@ record_step() {
         elif is_low_space "$root"; then
             stop_stream
             set_state low_space
+        elif [ ! -d "$(cat "$SD" 2>/dev/null)" ]; then
+            # The folder or its marker is gone, or the drive was swapped: the next pass starts a new one.
+            stop_stream
+            set_state waiting
         elif record_capped "$(cat "$SD" 2>/dev/null)"; then
             stop_stream
             sync

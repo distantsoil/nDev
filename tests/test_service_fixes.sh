@@ -227,7 +227,7 @@ usb_root() { [ -z "$usb" ] || echo "$usb"; }
 is_low_space() { [ "$low" = 1 ]; }
 stream_alive() { [ -e "$D/live" ]; }
 stop_stream() { rm -f "$D/live" "$SB"; }
-start_stream() { echo "$1/rec" > "$SD"; uptime_s > "$SB"; : > "$D/live"; starts=$((starts + 1)); }
+start_stream() { mkdir -p "$1/rec"; echo "$1/rec" > "$SD"; uptime_s > "$SB"; : > "$D/live"; starts=$((starts + 1)); }
 size_kb() { [ "$1" = "$usb/rec" ] || fail "measured '$1'"; echo "$kb"; }
 watch_streams() { [ "$1" = "$usb/rec" ] || fail "watched '$1'"; [ "$down" = 0 ]; }
 clock() { echo "$1.50 7.00" > "$NDEV_UPTIME"; }
@@ -235,7 +235,7 @@ step() { # record_logs, expected state, what
     record_step "$1"
     [ "$(cat "$ST")" = "state=$2" ] || fail "$3: $(cat "$ST") instead of $2"
 }
-usb=/usb; low=0; kb=100; starts=0; down=0; clock 1000
+usb=$D/usb; low=0; kb=100; starts=0; down=0; clock 1000
 
 echo record_cap_mb=256 > "$S"
 step 1 recording "start"
@@ -246,7 +246,7 @@ kb=262144; step 1 capped "size limit"
 [ ! -e "$D/live" ] && [ -e "$SD" ] || fail "limit did not stop the capture or lost the folder"
 echo record_cap_mb=0 > "$S"; step 1 capped "limit removed without switching off"
 usb=""; step 1 capped "drive unplugged at the limit"
-usb=/usb; step 1 capped "drive back at the limit"
+usb=$D/usb; step 1 capped "drive back at the limit"
 [ "$starts" = 1 ] || fail "restarted at the limit"
 step 0 off "switched off"
 [ ! -e "$SD" ] || fail "switched off but kept the folder"
@@ -264,6 +264,13 @@ kb=99999999; step 1 recording "limits that are not offered"
 echo record_cap_mb=256 > "$S"
 low=1; step 1 low_space "free-space floor"
 low=0; kb=1; step 1 recording "space again"
+for gone in "$SD" "$usb/rec"; do
+    n=$starts
+    rm -r "$gone"; step 1 waiting "$gone is gone"
+    [ ! -e "$D/live" ] || fail "logs go on without $gone"
+    step 1 recording "new recording after $gone"
+    [ "$starts" = $((n + 1)) ] || fail "no new recording after $gone"
+done
 usb=""; step 1 waiting "drive unplugged"
 EOF
 rm -rf "$DATA"
