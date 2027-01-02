@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 # One-shot diagnostic bundle on the USB drive. Run as root:
 #   sh /data/nemesis/apps/ndev/scripts/bundle.sh
 # The folder contains device identifiers; review before sharing.
@@ -8,6 +10,8 @@ export PATH
 N=${NDEV_NEMESIS:-/system/xbin/nemesis}
 PROC_MOUNTS=${NDEV_PROC_MOUNTS:-/proc/mounts}
 SCREENCAP=${NDEV_SCREENCAP:-/system/bin/screencap}
+NR=${NDEV_NEMESIS_DIR:-/data/nemesis}
+ND=${NDEV_DATA_DIR:-/data/nemesis/ndev}
 
 case "$0" in
     */*) APP_DIR=$(cd "${0%/*}/.." 2>/dev/null && pwd) ;;
@@ -77,6 +81,12 @@ exec 2>>"$D/09-errors.log"
     echo "04-storage.txt      cache, NEMESIS and package storage"
     echo "05-network.txt      Wi-Fi, wlan0 IPv4, ADB and USB drive"
     echo "06-queue.txt        NEMESIS job queue"
+    echo "07-ndev.txt         nDev live state, Wi-Fi startup markers and last screenshot result"
+    echo "08-wifi-trace.txt   end of the last Wi-Fi startup trace, when it is on this drive"
+    echo "09-errors.log       messages from the commands below and above, often empty"
+    echo "10-update.txt       last NEMESIS update result and its backup"
+    echo "11-log-files.txt    names and sizes of the files in /data/nemesis/logs"
+    echo "12-usb-session.txt  end of the USB session log"
     echo "20-nemesis-log.txt  NEMESIS log"
     echo "21-logcat.txt       main logcat snapshot"
     echo "22-events.txt       events buffer snapshot"
@@ -116,22 +126,66 @@ echo "run as: $(id)" >> "$D/00-started.txt"
     "$N" storage 2>&1
     echo
     echo "=== nDev settings ==="
-    cat /data/nemesis/ndev/settings 2>&1
+    cat "$ND/settings" 2>&1
     echo
     echo "=== nDev stream ==="
-    cat /data/nemesis/ndev/stream.state 2>&1
-    cat /data/nemesis/ndev/stream.dir 2>&1
+    cat "$ND/stream.state" 2>&1
+    cat "$ND/stream.dir" 2>&1
 } > "$D/02-state.txt" 2>&1
 
 if [ -f "$TOOLS" ]; then
     sh "$TOOLS" services > "$D/03-services.txt" 2>>"$D/09-errors.log"
     sh "$TOOLS" storage > "$D/04-storage.txt" 2>>"$D/09-errors.log"
     sh "$TOOLS" network > "$D/05-network.txt" 2>>"$D/09-errors.log"
+    {
+        echo "=== state ==="
+        sh "$TOOLS" state
+        for f in wifi.armed wifi.pending wifi.done wifi.stop wifi.reason last_shot; do
+            echo
+            echo "=== $f ==="
+            if [ ! -e "$ND/$f" ]; then
+                echo "(not there)"
+            elif [ -s "$ND/$f" ]; then
+                cat "$ND/$f"
+            else
+                echo "(there, empty)"
+            fi
+        done
+    } > "$D/07-ndev.txt" 2>>"$D/09-errors.log"
+    {
+        for f in "$ROOT"/nDev-WiFi-*; do
+            [ ! -d "$f" ] || last=$f
+        done
+        echo "Folder: ${last:-none on this drive}"
+        echo
+        sh "$TOOLS" logs-read wifi 200
+    } > "$D/08-wifi-trace.txt" 2>>"$D/09-errors.log"
+    sh "$TOOLS" logs-read usb-session 300 > "$D/12-usb-session.txt" 2>>"$D/09-errors.log"
 else
     echo "Missing $TOOLS" > "$D/03-services.txt"
     echo "Missing $TOOLS" > "$D/04-storage.txt"
     echo "Missing $TOOLS" > "$D/05-network.txt"
 fi
+{
+    echo "=== last result ==="
+    if [ -f "$NR/update/last-result" ]; then cat "$NR/update/last-result"; else echo "No update recorded."; fi
+    echo
+    echo "=== backup ==="
+    if [ -d "$NR/update/backup" ]; then
+        cat "$NR/update/backup/version"
+        ls -l "$NR/update/backup/"
+    else
+        echo "No backup."
+    fi
+} > "$D/10-update.txt" 2>&1
+{
+    for f in "$NR/logs" "$NR/logs"/*; do
+        [ -d "$f" ] || continue
+        echo "=== $f ==="
+        ls -l "$f/"
+        echo
+    done
+} > "$D/11-log-files.txt" 2>&1
 "$N" queue list > "$D/06-queue.txt" 2>&1
 
 "$N" log dump > "$D/20-nemesis-log.txt" 2>&1
@@ -145,8 +199,8 @@ if [ -x "$SCREENCAP" ]; then
         rm -f "$D/24-screen.png"
     fi
 fi
-if [ -d /data/nemesis/logs ]; then
-    cp -r /data/nemesis/logs "$D/logs" 2>>"$D/09-errors.log"
+if [ -d "$NR/logs" ]; then
+    cp -r "$NR/logs" "$D/logs" 2>>"$D/09-errors.log"
 fi
 
 sync

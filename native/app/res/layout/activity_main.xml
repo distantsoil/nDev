@@ -1,34 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Header, note bar and a frame; MainActivity builds each screen into the frame and sets
+     the colors and fonts for the chosen layout style. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:background="@color/cc_bg">
 
     <LinearLayout
+        android:id="@+id/header"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="@drawable/header_bg"
         android:layout_width="match_parent"
         android:layout_height="64dp">
         <TextView
+            android:id="@+id/brand"
             android:text="@string/app_name"
-            android:textSize="27sp"
-            android:textStyle="bold"
-            android:textColor="@color/slate"
+            android:textSize="26sp"
             android:singleLine="true"
             android:paddingLeft="22dp"
-            android:paddingRight="22dp"
+            android:paddingRight="18dp"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:gravity="center_vertical" />
         <TextView
+            android:id="@+id/btn_back"
+            android:text="‹"
+            android:textSize="40sp"
+            android:textColor="@color/ink"
+            android:contentDescription="@string/back"
+            android:gravity="center"
+            android:focusable="true"
+            android:layout_width="64dp"
+            android:layout_height="match_parent" />
+        <TextView
             android:id="@+id/title"
-            android:text="@string/title_developer"
-            android:textSize="26sp"
-            android:textStyle="bold"
+            android:textSize="24sp"
             android:textColor="@color/ink"
             android:singleLine="true"
+            android:ellipsize="end"
+            android:accessibilityLiveRegion="polite"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -40,84 +54,26 @@
             android:textColor="@color/ink"
             android:contentDescription="@string/close"
             android:gravity="center"
+            android:focusable="true"
             android:layout_width="64dp"
             android:layout_height="match_parent" />
     </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/tab_bar"
-        android:orientation="horizontal"
-        android:baselineAligned="false"
-        android:background="@color/bg2"
-        android:layout_width="match_parent"
-        android:layout_height="52dp">
-        <TextView
-            android:id="@+id/tab_boot"
-            android:text="@string/tab_boot"
-            android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:singleLine="true"
-            android:gravity="center"
-            android:clickable="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-        <TextView
-            android:id="@+id/tab_logs"
-            android:text="@string/tab_logs"
-            android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:singleLine="true"
-            android:gravity="center"
-            android:clickable="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-        <TextView
-            android:id="@+id/tab_diagnostics"
-            android:text="@string/tab_diagnostics"
-            android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:singleLine="true"
-            android:gravity="center"
-            android:clickable="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-        <TextView
-            android:id="@+id/tab_power"
-            android:text="@string/tab_power"
-            android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:singleLine="true"
-            android:gravity="center"
-            android:clickable="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/line" />
 
     <LinearLayout
         android:id="@+id/note_bar"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:visibility="gone"
-        android:background="#ff1a1d1e"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="48dp">
         <TextView
             android:id="@+id/note_text"
-            android:textSize="19sp"
-            android:textColor="#ffb6c1c8"
+            android:textSize="18sp"
             android:paddingLeft="22dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:accessibilityLiveRegion="polite"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1" />
@@ -125,23 +81,16 @@
             android:id="@+id/note_close"
             android:text="✕"
             android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:contentDescription="@string/close"
+            android:contentDescription="@string/note_dismiss"
             android:gravity="center"
-            android:layout_width="48dp"
+            android:focusable="true"
+            android:layout_width="64dp"
             android:layout_height="48dp" />
     </LinearLayout>
 
-    <ScrollView
+    <FrameLayout
+        android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:scrollbars="none">
-        <LinearLayout
-            android:id="@+id/rows"
-            android:orientation="vertical"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-    </ScrollView>
+        android:layout_weight="1" />
 </LinearLayout>

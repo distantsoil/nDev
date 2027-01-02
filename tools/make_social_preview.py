@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 """Generate the nDev README banner and GitHub social preview with Pillow."""
 from pathlib import Path
 

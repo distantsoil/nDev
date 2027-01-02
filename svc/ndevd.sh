@@ -1,13 +1,18 @@
 #!/system/bin/sh
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 # nDev root service.
 #   ndevd.sh            run as the NEMESIS service (svc/ndevd.sh, mode=restart)
 #   ndevd.sh stop       stop the capture children; used during uninstall
 #   ndevd.sh restore    stop children and restore ADB/logcat; leave live Wi-Fi alone
 #   ndevd.sh restore update   same, but keep the settings and what they switched on
 #
-# Settings live in /data/nemesis/ndev/settings as key=0|1 lines, written by the app through
+# Settings live in /data/nemesis/ndev/settings as key=value lines, written by the app through
 # `nemesis root -c`. This service polls the file, applies changes and records logs to a USB
-# drive when record_logs=1. No root-only tool that the head unit does not ship is used.
+# drive when record_logs=1, up to record_cap_mb and record_cap_min when those are not 0.
+# No root-only tool that the head unit does not ship is used.
+# For bin/ndev-tools.sh state it keeps service.alive (boot ID and PID, once), stream.state
+# and wifi.reason (one plain line about the last Wi-Fi startup check).
 # Hotkey watcher: holding KEY_MUTE takes a screenshot via ndev-tools.sh.
 #   NDEV_GETEVENT   getevent binary (default /system/bin/getevent)
 #   NDEV_APP_DIR    installed app directory (default from this script path)
@@ -16,6 +21,7 @@
 # only for a choice saved during an earlier boot (wifi.armed) and only inside the boot window.
 #   NDEV_WIFI_WINDOW  seconds after boot in which a first radio change may start (default 300)
 export PATH=${NDEV_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}
+umask 022 # NEMESIS starts services with umask 0, which would let any app write these files.
 
 N=/system/xbin/nemesis
 D=${NDEV_DATA_DIR:-/data/nemesis/ndev}
@@ -23,6 +29,7 @@ S=$D/settings
 ST=$D/stream.state
 SD=$D/stream.dir
 SP=$D/stream.pids
+SB=$D/stream.start
 ADB_USB_MARK=$D/adb_usb_owned
 ADB_TCP_MARK=$D/adb_tcp_owned
 LOGCAT_MARK=$D/logcat_owned
@@ -38,6 +45,7 @@ LOGCAT=${NDEV_LOGCAT:-/system/bin/logcat}
 DMESG=${NDEV_DMESG:-dmesg}
 WIFI_WINDOW=${NDEV_WIFI_WINDOW:-300}
 DF=${NDEV_DF:-df}
+LS=${NDEV_LS:-ls}
 BOOT_FILE=${NDEV_BOOT_FILE:-/proc/sys/kernel/random/boot_id}
 BOOT_ID=$(cat "$BOOT_FILE" 2>/dev/null)
 STREAM_ID=${BOOT_ID:-noboot}
@@ -143,27 +151,67 @@ is_low_space() {
     [ "$kb" -lt "$MIN_FREE_KB" ]
 }
 
-setting() {
+# Total KB of a file, or of the files directly in a folder. The unit's ls -l prints mode, owner,
+# group, size, date; others put a link count first. mksh arithmetic is 32-bit, so a size of 10 or
+# more digits is split after the millions (1000000 / 1024 = 15625 / 16).
+size_kb() {
+    "$LS" -l "$1" 2>/dev/null | {
+        sum=0
+        while read -r mode a b c d rest; do
+            case "$mode" in -*) ;; *) continue ;; esac
+            case "$d" in ????-??-??) bytes=$c ;; *) bytes=$d ;; esac
+            case "$bytes" in
+                ''|*[!0-9]*) continue ;;
+                ??????????*)
+                    mb=${bytes%??????}
+                    low=1${bytes#"$mb"}
+                    sum=$((sum + (mb * 15625 + (low - 1000000) / 64) / 16 + 1))
+                    ;;
+                *) sum=$((sum + (bytes + 1023) / 1024)) ;;
+            esac
+        done
+        echo "$sum"
+    }
+}
+
+# Sets v to the saved value, or to the default when the key is missing.
+read_setting() {
     case "$1" in
-        mute_shot) v=1 ;;
+        ccnc_style) v=1 ;;
         *) v=0 ;;
     esac
-    [ -r "$S" ] || { echo "$v"; return; }
+    [ -r "$S" ] || return 0
     while IFS='=' read -r k val; do
         if [ "$k" = "$1" ]; then
             v=$val
             break
         fi
     done < "$S"
+}
+
+setting() {
+    read_setting "$1"
     case "$v" in
         1) echo 1 ;;
         *) echo 0 ;;
     esac
 }
 
+setting_value() {
+    read_setting "$1"
+    echo "$v"
+}
+
+# Which process is the service, written once: no clock to jump and no flash write each second.
+mark_alive() {
+    echo "$STREAM_ID $$" > "$D/service.alive"
+    chmod 644 "$D/service.alive" 2>/dev/null
+}
+
 set_state() {
     now=$(cat "$ST" 2>/dev/null)
-    [ "$now" = "state=$1" ] || echo "state=$1" > "$ST"
+    [ "$now" != "state=$1" ] || return 0
+    echo "state=$1" > "$ST"
     chmod 644 "$ST" 2>/dev/null
 }
 
@@ -230,18 +278,73 @@ wifi_note() {
     wifi_flush
 }
 
+# One plain line for the app about the last check. It never decides anything.
+wifi_reason() {
+    [ -e "$S" ] || return 0 # Uninstalled meanwhile: leave no new file behind.
+    echo "$1" > "$D/wifi.reason" && chmod 644 "$D/wifi.reason"
+} 2>/dev/null
+
+# The pause marker is the truth about whether this attempt blocks the next one.
+wifi_result() {
+    why=$1
+    [ ! -e "$D/wifi.pending" ] || why="Paused: $why"
+    wifi_reason "$why"
+}
+
+# The line with which native/WifiBoot.java ends, in plain words. Other lines are progress.
+wifi_outcome() {
+    case "$1" in
+        "client radio enabled") wifi_result "Wi-Fi was switched on." ;;
+        "client radio enabled; could not clear pause")
+            wifi_result "Wi-Fi was switched on, but the pause marker could not be removed." ;;
+        "already enabled") wifi_result "Wi-Fi was already on." ;;
+        "client already starting") wifi_result "Wi-Fi was already starting." ;;
+        "cancelled") wifi_result "Cancelled before any change." ;;
+        "paused after unconfirmed start"|"pause marker already present")
+            wifi_result "An earlier Wi-Fi start was not confirmed." ;;
+        "stalled before any change") wifi_result "The unit slept or stalled during the check." ;;
+        "boot window passed") wifi_result "Too long after boot to change the radio." ;;
+        "unknown radio state") wifi_result "The radio reported an unknown state." ;;
+        "conflicting radio state") wifi_result "Wi-Fi and the hotspot were both on." ;;
+        "timed out") wifi_result "The radio did not finish switching in time." ;;
+        "client stopped") wifi_result "Wi-Fi was stopping or stopped again." ;;
+        "radio changed during startup") wifi_result "The radio changed while Wi-Fi was starting." ;;
+        "radio changed before request") wifi_result "The radio changed just before the switch." ;;
+        "hotspot restarting") wifi_result "The hotspot started again during the switch." ;;
+        "hotspot in use or idle state unverified")
+            wifi_result "The hotspot was in use, or could not be confirmed idle." ;;
+        "unsupported hotspot API"|"no Wi-Fi service")
+            wifi_result "This firmware does not offer the needed Wi-Fi control." ;;
+        "saved hotspot setting changed") wifi_result "The saved hotspot setting changed during the check." ;;
+        "saved hotspot setting unreadable") wifi_result "The saved hotspot setting could not be read." ;;
+        "client request rejected") wifi_result "Android refused to switch Wi-Fi on." ;;
+        "stopped: "*) wifi_result "The check failed (${1#stopped: })." ;;
+        "controller failed") wifi_result "The Wi-Fi check could not run." ;;
+    esac
+}
+
+# A check that died left "Checking" behind.
+wifi_interrupted() {
+    case "$(cat "$D/wifi.reason" 2>/dev/null)" in
+        Checking*) wifi_result "The last Wi-Fi check was interrupted." ;;
+    esac
+}
+
 wifi_trace() {
     trace=""
     folder=""
     acted=0
     enabled=0
+    why=""
     while IFS= read -r event; do
         case "$event" in
             "request "*) acted=1 ;;
             "client radio enabled"*) enabled=1 ;;
         esac
+        wifi_outcome "$event"
         wifi_note "$event"
     done
+    [ -n "$why" ] || wifi_result "The Wi-Fi check ended without a result."
     if [ "$enabled" = 1 ]; then
         # Radio on is not a connection. Record whether an address and ADB followed.
         got="none after 20 s"
@@ -255,6 +358,13 @@ wifi_trace() {
             n=$((n + 1))
         done
         wifi_note "client address: $got"
+        if [ ! -e "$D/wifi.pending" ]; then
+            if [ "$got" = assigned ]; then
+                wifi_reason "Wi-Fi was switched on and has an address."
+            else
+                wifi_reason "Wi-Fi was switched on but got no address within 20 seconds."
+            fi
+        fi
         if adb_tcp_on_now; then wifi_note "ADB over Wi-Fi: on"; else wifi_note "ADB over Wi-Fi: off"; fi
     elif [ "$acted" = 1 ]; then
         sleep 5 # Let the failure reach the logs saved below.
@@ -311,21 +421,33 @@ restore_wifi_ap() {
 
 wifi_boot() {
     # A restart must neither show a check that no longer runs nor disown one that still does.
-    wifi_run_alive || rm -f "$D/wifi.run"
+    wifi_run_alive || { rm -f "$D/wifi.run"; wifi_interrupted; }
     [ -n "$BOOT_ID" ] || return
     [ "$(cat "$D/wifi.done" 2>/dev/null)" != "$BOOT_ID" ] || return
     # First start of this boot: a check marker is from an earlier boot, whatever has its pid now.
     rm -f "$D/wifi.run"
     echo "$BOOT_ID" > "$D/wifi.done" || return
-    [ "$("$GETPROP" sys.boot_completed 2>/dev/null)" = 1 ] || return
-    [ "$(setting wifi)" = 1 ] || return
+    [ "$("$GETPROP" sys.boot_completed 2>/dev/null)" = 1 ] ||
+        { wifi_result "Android did not finish starting in time."; return; }
+    [ "$(setting wifi)" = 1 ] || { rm -f "$D/wifi.reason"; return; }
     # Only a choice saved during an earlier boot counts: switching it on never touches the radio now.
     armed=$(cat "$D/wifi.armed" 2>/dev/null)
-    [ -n "$armed" ] && [ "$armed" != "$BOOT_ID" ] || { logi "wifi waits for the next boot"; return; }
-    [ ! -e "$D/wifi.pending" ] || { logi "wifi paused after unconfirmed start"; return; }
-    up=$(uptime_s) && [ "$up" -lt "$WIFI_WINDOW" ] || { logi "wifi boot window passed"; return; }
+    [ -n "$armed" ] && [ "$armed" != "$BOOT_ID" ] ||
+        { logi "wifi waits for the next boot"; wifi_result "Waiting for the next restart."; return; }
+    if [ -e "$D/wifi.pending" ]; then
+        logi "wifi paused after unconfirmed start"
+        # Keep why that start failed when it is known.
+        case "$(cat "$D/wifi.reason" 2>/dev/null)" in
+            Paused:*) ;;
+            *) wifi_result "An earlier Wi-Fi start was not confirmed." ;;
+        esac
+        return
+    fi
+    up=$(uptime_s) && [ "$up" -lt "$WIFI_WINDOW" ] ||
+        { logi "wifi boot window passed"; wifi_result "Too long after boot to change the radio."; return; }
     rm -f "$D/wifi.stop" # A stop request only concerns the check that was running then.
     echo "$$" > "$D/wifi.run" || return
+    wifi_reason "Checking Wi-Fi startup."
     (
         {
             echo "boot check"
@@ -368,6 +490,7 @@ wifi_settle() {
     [ -e "$D/wifi.run" ] || [ -e "$AP_MARK" ] || return 0
     wifi_run_alive && return 0
     rm -f "$D/wifi.run"
+    wifi_interrupted
     [ -e "$AP_MARK" ] && [ -z "$ap_tried" ] || return 0
     restore_wifi_ap || ap_tried=1 # Once per service start: each try starts a program.
 }
@@ -456,16 +579,29 @@ kernel_stream() {
     fi
 }
 
-hotkey_filter() {
-    down=""
-    while IFS= read -r line; do
+# Every input device that has a mute key; the steering wheel reports KEY_K.
+hotkey_devices() {
+    dev=""
+    "$GETEVENT" -pl 2>/dev/null | while IFS= read -r line; do
         case "$line" in
-            *" KEY_MUTE "*" DOWN"|*" KEY_K "*" DOWN")
-                [ -n "$down" ] || down=$(date +%s)
+            "add device "*) dev=${line#*: } ;;
+            *" KEY_MUTE"*|*" KEY_K "*)
+                [ -z "$dev" ] || echo "$dev"
+                dev=""
                 ;;
-            *" KEY_MUTE "*" UP"|*" KEY_K "*" UP")
-                [ -n "$down" ] || continue
-                now=$(date +%s)
+        esac
+    done
+}
+
+# One device. getevent holds its output back until it exits, so it is asked for one event at a time.
+hotkey_device() {
+    down=""
+    while true; do
+        line=$("$GETEVENT" -l -c 1 "$1" 2>/dev/null) || { sleep 5; continue; }
+        case "$line" in # The unit pads the last word with spaces.
+            *" KEY_MUTE "*" DOWN"*|*" KEY_K "*" DOWN"*) down=$(uptime_s) ;;
+            *" KEY_MUTE "*" UP"*|*" KEY_K "*" UP"*)
+                [ -n "$down" ] && now=$(uptime_s) || continue
                 held=$((now - down))
                 down=""
                 if [ "$held" -ge "$SHOT_HOLD" ] && [ "$(setting mute_shot)" = 1 ]; then
@@ -479,25 +615,14 @@ hotkey_filter() {
 
 hotkey_watch() {
     [ -x "$GETEVENT" ] || return 0
-    ev="$D/hotkey.events"
-    rm -f "$ev"
-    mkfifo "$ev" 2>/dev/null || mknod "$ev" p 2>/dev/null || ev=""
-    if [ -z "$ev" ]; then
-        while true; do
-            "$GETEVENT" -l 2>/dev/null | hotkey_filter
-            sleep 1
-        done
-    fi
-    ge_pid=""
-    trap 'case "$ge_pid" in ""|*[!0-9]*) ;; *) kill "$ge_pid" 2>/dev/null ;; esac; rm -f "$ev"; exit 0' TERM INT
-    while true; do
-        "$GETEVENT" -l > "$ev" 2>/dev/null &
-        ge_pid=$!
-        hotkey_filter < "$ev"
-        kill "$ge_pid" 2>/dev/null
-        ge_pid=""
-        sleep 1
+    rm -f "$D/hotkey.events" # A pipe that versions before 1.1.0 left behind.
+    pids=""
+    trap 'for p in $pids; do kill "$p" 2>/dev/null; done; exit 0' TERM INT
+    for dev in $(hotkey_devices); do
+        hotkey_device "$dev" &
+        pids="$pids $!"
     done
+    wait
 }
 
 hotkey_start() {
@@ -515,7 +640,6 @@ hotkey_stop() {
         *) kill "$hotkey_pid" 2>/dev/null ;;
     esac
     hotkey_pid=""
-    rm -f "$D/hotkey.events"
 }
 
 stop_stream() {
@@ -535,6 +659,7 @@ stop_stream() {
         fi
         rm -f "$SP"
     fi
+    rm -f "$SB"
     for p in $main_pid $sys_pid $radio_pid $events_pid $crash_pid $kmsg_pid; do
         case "$p" in
             ''|*[!0-9]*) continue ;;
@@ -624,8 +749,65 @@ start_stream() {
 
     echo "$STREAM_ID $main_pid $sys_pid $radio_pid $events_pid $crash_pid $kmsg_pid" > "$SP"
     chmod 644 "$SP" 2>/dev/null
+    # Uptime, not the date: the clock can jump by years when the unit sets it after boot.
+    uptime_s > "$SB"
     sync
     return 0
+}
+
+# True when the folder or the recording time has reached its limit. A limit that cannot be
+# measured does not stop the recording; the free-space floor still applies.
+record_capped() {
+    cap=$(setting_value record_cap_mb)
+    case "$cap" in
+        256|1024|2048) [ "$(size_kb "$1")" -lt $((cap * 1024)) ] || return 0 ;;
+    esac
+    cap=$(setting_value record_cap_min)
+    case "$cap" in
+        15|60) ;;
+        *) return 1 ;;
+    esac
+    begun=$(cat "$SB" 2>/dev/null)
+    [ -n "$begun" ] && up=$(uptime_s) && [ $((up - begun)) -ge $((cap * 60)) ]
+}
+
+# One pass of the recorder; $1 is record_logs.
+record_step() {
+    if [ "$1" != 1 ]; then
+        if stream_alive; then
+            stop_stream
+            sync # The app says the drive may be unplugged once this reads off.
+        fi
+        [ ! -e "$SD" ] || rm -f "$SD"
+        set_state off
+        return
+    fi
+    # A reached limit holds, through service restarts too, until recording is switched off.
+    [ "$(cat "$ST" 2>/dev/null)" != state=capped ] || return 0
+    root=$(usb_root)
+    if stream_alive; then
+        if [ -z "$root" ]; then
+            stop_stream
+            set_state waiting
+        elif is_low_space "$root"; then
+            stop_stream
+            set_state low_space
+        elif record_capped "$(cat "$SD" 2>/dev/null)"; then
+            stop_stream
+            sync
+            set_state capped
+        else
+            set_state recording
+        fi
+    elif [ -z "$root" ]; then
+        set_state waiting
+    elif is_low_space "$root"; then
+        set_state low_space
+    elif start_stream "$root"; then
+        set_state recording
+    else
+        set_state waiting
+    fi
 }
 
 restore_all() {
@@ -635,7 +817,7 @@ restore_all() {
     [ ! -e "$AP_MARK" ] || restore_wifi_ap
     rm -f "$D/wifi.armed"
     # The hotspot marker goes only when the value is back: an update can still retry it.
-    for f in wifi.stop wifi.pending wifi.done; do rm -f "$D/$f"; done
+    for f in wifi.stop wifi.pending wifi.done wifi.reason service.alive; do rm -f "$D/$f"; done
     # An update keeps the settings, ADB, logcat size and keep-awake for the new version's service.
     [ "${1:-}" != update ] || return 0
     if [ -e "$ADB_USB_MARK" ]; then
@@ -654,7 +836,9 @@ restore_all() {
         apply_stay_awake 0
     fi
     rm -f "$S" "$ST" "$SD" "$SP" "$ADB_USB_MARK" "$ADB_TCP_MARK" "$LOGCAT_MARK" "$OPEN_MARK" "$STAY_MARK"
-    rm -f "$D/.status.lp" "$D/.pkglist"
+    # wifi.reason again: a check that was just cancelled may have written it since.
+    for f in .status.lp .pkglist last_shot wifi.reason; do rm -f "$D/$f"; done
+    for f in "$D"/.log.*; do [ ! -e "$f" ] || rm -f "$f"; done # Left by a log read that was cut off.
     rmdir "$D" 2>/dev/null
 }
 
@@ -672,11 +856,12 @@ case "$1" in
         ;;
 esac
 
-trap 'wifi_cancel; hotkey_stop; stop_stream; exit 0' TERM INT
+trap 'wifi_cancel; hotkey_stop; stop_stream; rm -f "$D/service.alive"; exit 0' TERM INT
 
 mkdir -p "$D" 2>/dev/null
+mark_alive
 stop_stream
-set_state off
+[ "$(cat "$ST" 2>/dev/null)" = state=capped ] || set_state off
 
 # Wait for Android, but do not hang forever if a unit never sets the property.
 tries=0
@@ -733,40 +918,7 @@ while true; do
     fi
     wifi_settle
 
-    if [ "$record_logs" != 1 ]; then
-        if stream_alive; then
-            stop_stream
-        fi
-        rm -f "$SD"
-        set_state off
-    else
-        root=$(usb_root)
-        if stream_alive; then
-            if [ -z "$root" ]; then
-                stop_stream
-                set_state waiting
-            else
-                if is_low_space "$root"; then
-                    stop_stream
-                    set_state low_space
-                else
-                    set_state recording
-                fi
-            fi
-        else
-            if [ -z "$root" ]; then
-                set_state waiting
-            else
-                if is_low_space "$root"; then
-                    set_state low_space
-                elif start_stream "$root"; then
-                    set_state recording
-                else
-                    set_state waiting
-                fi
-            fi
-        fi
-    fi
+    record_step "$record_logs"
 
     if [ "$open_due" = 1 ]; then
         if [ "$(setting open_on_boot)" != 1 ]; then

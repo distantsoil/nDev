@@ -1,96 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Status and Info: header, message bar and scrolling rows. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg">
 
-    <LinearLayout
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@drawable/header_bg"
-        android:layout_width="match_parent"
-        android:layout_height="64dp">
-        <TextView
-            android:text="@string/app_name"
-            android:textSize="27sp"
-            android:textStyle="bold"
-            android:textColor="@color/slate"
-            android:singleLine="true"
-            android:paddingLeft="22dp"
-            android:paddingRight="16dp"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical" />
-        <TextView
-            android:id="@+id/btn_back"
-            android:text="‹"
-            android:textSize="40sp"
-            android:textColor="@color/ink"
-            android:contentDescription="@string/back"
-            android:gravity="center"
-            android:layout_width="44dp"
-            android:layout_height="match_parent" />
-        <TextView
-            android:text="@string/status_title"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:textColor="@color/ink"
-            android:singleLine="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center_vertical" />
-        <TextView
-            android:id="@+id/btn_copy"
-            android:text="@string/copy_usb"
-            android:textSize="20sp"
-            android:textColor="#ffb6c1c8"
-            android:background="@drawable/btn_bg"
-            android:gravity="center"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:layout_width="wrap_content"
-            android:layout_height="46dp"
-            android:layout_marginRight="14dp" />
-    </LinearLayout>
+    <include layout="@layout/support_header" />
 
-    <LinearLayout
-        android:id="@+id/note_bar"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:visibility="gone"
-        android:background="#ff1a1d1e"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp">
-        <TextView
-            android:id="@+id/note_text"
-            android:textSize="19sp"
-            android:textColor="#ffb6c1c8"
-            android:paddingLeft="22dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
-        <TextView
-            android:id="@+id/note_close"
-            android:text="✕"
-            android:textSize="20sp"
-            android:textColor="@color/sub"
-            android:contentDescription="@string/close"
-            android:gravity="center"
-            android:layout_width="48dp"
-            android:layout_height="48dp" />
-    </LinearLayout>
+    <include layout="@layout/support_note" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:scrollbars="none">
+        android:fillViewport="true">
         <LinearLayout
             android:id="@+id/rows"
             android:orientation="vertical"

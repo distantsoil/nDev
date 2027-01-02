@@ -1,3 +1,5 @@
+// Copyright 2026 distantsoil
+// SPDX-License-Identifier: AGPL-3.0-only
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -8,6 +10,7 @@ import java.util.List;
 
 /** One opt-in attempt, run by ndevd under app_process, outside the app UI process. */
 public final class WifiBoot {
+    static final String ORIGIN = "nDev by distantsoil";
     static final int OFF = 1, STARTING = 2, ON = 3;
     static final int AP_STOPPING = 10, AP_OFF = 11, AP_STARTING = 12, AP_ON = 13;
     static final int PROJECTION = 2;

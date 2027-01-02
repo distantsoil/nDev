@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 # Builds the nDev app into ../../app/nDev.apk (Android 4.4, API 19; no Gradle).
 # Requirements: Android SDK build-tools + platform android-30 (or set ANDROID_HOME/PLATFORM),
 # JDK 8+, zip, keytool. Set NDEV_KEYSTORE/NDEV_KEY_ALIAS/NDEV_KEY_PASS for a stable signing key;
@@ -46,7 +48,7 @@ d8() { java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 "$@"; }
 zipalign() { "$BT/zipalign" "$@"; }
 apksigner() { java -cp "$BT/lib/apksigner.jar" com.android.apksigner.ApkSignerTool "$@"; }
 
-aapt package --version-name "$V" -f -M AndroidManifest.xml -S res -I "$JAR" \
+aapt package --version-name "$V" -f -M AndroidManifest.xml -S res -A assets -I "$JAR" \
     -F out/res.apk -J out/gen --custom-package com.nemesis.ndev
 
 javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -cp "$JAR" -d out/classes \

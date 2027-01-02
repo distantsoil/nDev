@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 # Offline checks for Wi-Fi at startup: the radio decision loop, the app's save command and
 # the service's boot gate, USB trace and saved-setting restore. No Android program is started.
 set -eu
@@ -51,7 +53,7 @@ grep -qx wifi=1 "$T/save/settings" && [ "$(cat "$T/save/wifi.armed")" = bootA ] 
 echo bootB > "$T/saveboot"
 save 1
 grep -qx wifi=1 "$T/save/settings" && [ "$(cat "$T/save/wifi.armed")" = bootA ] || fail "other save moved the stamp"
-[ "$(wc -l < "$T/save/settings")" -eq 8 ] || fail "settings keys"
+[ "$(wc -l < "$T/save/settings")" -eq 12 ] || fail "settings keys"
 # Switching off during a check only disarms: the check keeps its own markers.
 touch "$T/save/wifi.run" "$T/save/wifi.pending"
 save 3
@@ -79,6 +81,7 @@ t=${0%/*}
 # The saved hotspot value must be recorded before anything can stop the hotspot.
 [ "$(cat "$t/ap_on")" != 1 ] || [ -e "$3/wifi_ap_owned" ] || exit 1
 echo launched >> "$3/calls"
+[ ! -e "$t/unconfirmed" ] || : > "$3/wifi.pending"
 cat "$t/script"
 # Android saves the hotspot as off inside the stop call.
 if grep -q 'request projection AP off' "$t/script"; then echo 0 > "$t/ap_on"; fi
@@ -116,7 +119,17 @@ echo earlier > "$T/data/wifi.armed"
 touch "$T/data/wifi.pending"
 PATH="$TP/stub:$PATH" sh "$ROOT/scripts/post.sh" 2>/dev/null
 [ "$(cat "$T/data/settings")" = "wifi=0
-adb_tcp=1" ] || fail "update kept the Wi-Fi choice"
+adb_tcp=1
+adb_usb=0
+open_on_boot=0
+logcat_big=0
+record_logs=0
+stay_awake=0
+mute_shot=0
+ccnc_style=1
+welcome_seen=0
+record_cap_mb=0
+record_cap_min=0" ] || fail "update kept the Wi-Fi choice or lost a setting"
 [ ! -e "$T/data/wifi.armed" ] && [ ! -e "$T/data/wifi.pending" ] || fail "update kept Wi-Fi markers"
 
 . "$T/functions"
@@ -139,29 +152,55 @@ calls() { [ "$({ wc -l < "$D/calls"; } 2>/dev/null || echo 0)" -eq "$1" ] || fai
 log() { grep -Fxq "$1" "$T/usb"/nDev-WiFi-*/wifi.log 2>/dev/null || fail "trace lacks: $1"; }
 nolog() { ! grep -Fq "$1" "$T/usb"/nDev-WiFi-*/wifi.log 2>/dev/null || fail "trace has: $1"; }
 ap() { [ "$(cat "$T/ap_on")" = "$1" ] || fail "$2: saved hotspot value is not $1"; }
+reason() { [ "$(cat "$D/wifi.reason" 2>/dev/null)" = "$1" ] || fail "reason '$(cat "$D/wifi.reason")' instead of '$1'"; }
 ready=1; usb=yes; adb=1
 echo 9 > "$T/app/bin/address_after"
 printf 'client=3 ap=11\nalready enabled\n' > "$T/script"
 
+# Every line the radio helper can end with has a plain sentence; progress lines have none.
+echo wifi=1 > "$S"
+{
+    grep -o 'return "[^"]*"' "$ROOT/native/WifiBoot.java" | sed -e 's/^return "//' -e 's/"$//'
+    echo 'no Wi-Fi service'; echo 'stopped: IllegalStateException'
+    echo 'controller failed'; echo 'saved hotspot setting unreadable'
+} > "$T/results"
+[ "$(wc -l < "$T/results")" -gt 20 ] || fail "did not find the helper's results"
+while IFS= read -r line; do
+    why=""; wifi_outcome "$line"
+    [ -n "$why" ] || fail "no plain reason for: $line"
+done < "$T/results"
+reason "The saved hotspot setting could not be read."
+for line in 'boot check' 'client=1 ap=13' 'request client on' 'saved hotspot setting: on' 'projection clients=0'; do
+    why=""; wifi_outcome "$line"
+    [ -z "$why" ] || fail "progress taken for a result: $line"
+done
+rm "$D/wifi.reason"
+
 # The switch only arms. Nothing runs in the boot where it was saved, or without a stamp.
 fresh
 BOOT_ID=b1; arm b1; attempt; calls 0 "armed during this boot"
+reason "Waiting for the next restart."
 BOOT_ID=b2; rm "$D/wifi.armed"; attempt; calls 0 "no stamp"
 BOOT_ID=b3; arm ""; attempt; calls 0 "empty stamp"
 arm b1
 BOOT_ID=""; attempt; calls 0 "unknown boot"
 BOOT_ID=b4; ready=0; attempt; ready=1; attempt; calls 0 "boot never completed"
+reason "Android did not finish starting in time."
 BOOT_ID=b5; echo wifi=0 > "$S"; attempt; echo wifi=1 > "$S"; attempt; calls 0 "switched off"
+[ ! -e "$D/wifi.reason" ] || fail "reason kept while switched off"
 BOOT_ID=b6; touch "$D/wifi.pending"; attempt; calls 0 "paused"
+reason "Paused: An earlier Wi-Fi start was not confirmed."
 [ -f "$D/wifi.pending" ] || fail "pause marker removed"
 rm "$D/wifi.pending"
 BOOT_ID=b7; echo '300.01 1' > "$T/uptime"; attempt; calls 0 "late service start"
+reason "Too long after boot to change the radio."
 BOOT_ID=b8; rm "$T/uptime"; attempt; calls 0 "no clock"
 echo '42.75 21.34' > "$T/uptime"
 
 # One launch per boot. A check with no radio request saves the trace only.
 : > "$D/wifi.stop" # Left by a service stop in an earlier boot: it must not cancel this check.
 BOOT_ID=b9; attempt; attempt; calls 1 "armed in an earlier boot"
+reason "Wi-Fi was already on."
 [ ! -e "$D/wifi.run" ] || fail "check still shown as running"
 [ "$(cat "$T/run_pid")" = "$!" ] || fail "check marker did not name the worker"
 log '42.75 boot check'; log '42.75 client=3 ap=11'; log '42.75 already enabled'; log '42.75 runtime stack line'
@@ -174,15 +213,20 @@ echo 4242 > "$D/wifi.run"; attempt; calls 1 "same-boot restart"
 mkdir "$T/proc/4242"; echo 4242 > "$D/wifi.run"; attempt; calls 1 "restart during a check"
 [ -e "$D/wifi.run" ] || fail "restart disowned a running check"
 : > "$AP_MARK"; echo 0 > "$T/ap_on"
+echo "Checking Wi-Fi startup." > "$D/wifi.reason"
 wifi_settle; ap 0 "running check"
+reason "Checking Wi-Fi startup."
 [ -e "$D/wifi.run" ] && [ -e "$AP_MARK" ] || fail "settled under a running check"
 # A check that was killed: its leftovers are cleared and the saved value put back.
 rmdir "$T/proc/4242"
 wifi_settle; ap 1 "killed check"
+reason "The last Wi-Fi check was interrupted."
 [ ! -e "$D/wifi.run" ] && [ ! -e "$AP_MARK" ] || fail "killed check left markers"
 # A marker left by a power cut is from an earlier boot, even if its pid is in use again.
 mkdir "$T/proc/4242"; echo 4242 > "$D/wifi.run"; : > "$D/wifi.pending"; : > "$AP_MARK"; echo 0 > "$T/ap_on"
+echo "Checking Wi-Fi startup." > "$D/wifi.reason"
 BOOT_ID=b9a; attempt; wifi_settle; calls 1 "boot after a power cut"
+reason "Paused: An earlier Wi-Fi start was not confirmed."
 ap 1 "boot after a power cut"
 [ ! -e "$D/wifi.run" ] && [ -e "$D/wifi.pending" ] || fail "power cut: marker kept or pause lost"
 rmdir "$T/proc/4242"; rm "$D/wifi.pending"
@@ -195,7 +239,13 @@ log '42.75 boot check'; log '42.75 already enabled'
 # at once so the next boot starts the hotspot as stock does.
 fresh
 printf 'client=1 ap=13\nrequest projection AP off\nclient=1 ap=13\ntimed out\n' > "$T/script"
+touch "$T/unconfirmed"
 BOOT_ID=b10; attempt; calls 1 "stop"
+reason "Paused: The radio did not finish switching in time."
+# The next boot changes nothing and still says why.
+BOOT_ID=b10a; attempt; calls 1 "boot after an unconfirmed stop"
+reason "Paused: The radio did not finish switching in time."
+rm "$T/unconfirmed" "$D/wifi.pending"
 log '42.75 request projection AP off'; log '42.75 timed out'; log '42.75 saved hotspot setting: on'
 for f in main.log system.log radio.log events.log kernel.log wifi-service.txt; do
     [ -s "$T/usb"/nDev-WiFi-*/"$f" ] || fail "missing $f"
@@ -208,6 +258,7 @@ fresh
 printf 'request projection AP off\nrequest client on\nclient radio enabled\n' > "$T/script"
 echo 0 > "$T/app/bin/address_after"
 BOOT_ID=b11; attempt; calls 1 "stop and start"
+reason "Wi-Fi was switched on and has an address."
 ap 1 "success"
 # A hotspot value that was already off is left off, and nothing is claimed.
 fresh
@@ -225,6 +276,7 @@ nolog 'saved hotspot setting'
 fresh
 rm "$T/ap_on"
 BOOT_ID=b13; attempt; calls 0 "unreadable saved value"
+reason "The saved hotspot setting could not be read."
 log '42.75 saved hotspot setting unreadable'; log "42.75 hotspot read: Can't read key"
 [ ! -e "$D/wifi.run" ] && [ ! -e "$AP_MARK" ] || fail "unreadable value left markers"
 # The write back can fail: the marker stays and the service retries once per start.
@@ -259,8 +311,18 @@ log '42.75 client address: assigned'; log '42.75 ADB over Wi-Fi: on'
 fresh
 echo 99 > "$T/app/bin/address_after"; adb=0
 printf 'request client on\nclient radio enabled; could not clear pause\n' > "$T/script"
+touch "$T/unconfirmed"
 BOOT_ID=b16; attempt
 log '42.75 client address: none after 20 s'; log '42.75 ADB over Wi-Fi: off'
+reason "Paused: Wi-Fi was switched on, but the pause marker could not be removed."
+rm "$T/unconfirmed" "$D/wifi.pending"
+printf 'request client on\nclient radio enabled\n' > "$T/script"
+BOOT_ID=b16a; attempt
+reason "Wi-Fi was switched on but got no address within 20 seconds."
+# The helper can die without a result.
+printf 'client=1 ap=11\n' > "$T/script"
+BOOT_ID=b16b; attempt
+reason "The Wi-Fi check ended without a result."
 
 # A unit whose date cannot format still gets a valid folder name, and never reuses a folder.
 fresh
@@ -291,10 +353,12 @@ rm "$D/wifi.pending"
 # A failed write back at uninstall keeps the marker, so an update can still retry it.
 : > "$AP_MARK"; echo 0 > "$T/ap_on"; touch "$T/put_fail"
 : > "$D/wifi.pending"; : > "$D/wifi.stop"; echo 4242 > "$D/wifi.run"; rm -f "$T/beside_check"
+echo old > "$D/wifi.reason"
 restore_all
 [ -e "$AP_MARK" ] || fail "uninstall dropped the marker after a failed write back"
 [ ! -e "$D/wifi.pending" ] && [ ! -e "$D/wifi.done" ] || fail "uninstall left a pause or boot marker"
 [ ! -e "$D/wifi.run" ] && [ ! -e "$D/wifi.stop" ] || fail "uninstall left a check or stop marker"
+[ ! -e "$D/wifi.reason" ] || fail "uninstall left the last reason"
 [ ! -e "$T/beside_check" ] || fail "uninstall put the value back before cancelling the check"
 rm "$T/put_fail"
 # Uninstall puts the saved hotspot value back and forgets the Wi-Fi choice.

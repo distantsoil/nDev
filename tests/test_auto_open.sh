@@ -1,5 +1,8 @@
 #!/bin/sh
-# Host check for ndevd.sh auto-open. Uses a fake data dir, boot id, getprop and am.
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
+# Host check for the running ndevd.sh: auto-open, heartbeat and a reached recording limit.
+# Uses a fake data dir, boot id, getprop and am.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
@@ -86,8 +89,13 @@ sleep 1
 [ "$(calls)" = 0 ] || { echo "launched before boot completed"; exit 1; }
 echo 1 > "$READY"
 sleep 3
+case "$(cat "$DATA/service.alive" 2>/dev/null)" in
+    "test-boot-1 "[0-9]*) ;;
+    *) echo "the running service left no marker"; exit 1 ;;
+esac
 stop_service
 [ "$(calls)" = 1 ] || { echo "expected 1 launch on first boot, got $(calls)"; exit 1; }
+[ ! -e "$DATA/service.alive" ] || { echo "stopped service left its marker"; exit 1; }
 [ "$(cat "$DATA/open.done" 2>/dev/null)" = test-boot-1 ] || {
     echo "open.done did not record boot id"; exit 1;
 }
@@ -158,5 +166,18 @@ stop_service
  [ "$(cat "$DATA/open.done" 2>/dev/null)" = test-boot-7 ] || {
      echo "missing settings did not mark the boot"; exit 1;
  }
+
+# A service restart keeps a reached recording limit; switching recording off clears it.
+echo "state=capped" > "$DATA/stream.state"
+echo "record_logs=1" > "$DATA/settings"
+start_service
+sleep 2
+stop_service
+[ "$(cat "$DATA/stream.state")" = state=capped ] || { echo "restart dropped the recording limit"; exit 1; }
+echo "record_logs=0" > "$DATA/settings"
+start_service
+sleep 2
+stop_service
+[ "$(cat "$DATA/stream.state")" = state=off ] || { echo "recording limit kept after switching off"; exit 1; }
 
  echo "auto-open checks passed"

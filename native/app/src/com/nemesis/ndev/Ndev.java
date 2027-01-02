@@ -1,3 +1,5 @@
+// Copyright 2026 distantsoil
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.nemesis.ndev;
 
 import android.content.Context;
@@ -10,13 +12,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * nDev's settings and root commands.
  *
- * Settings live in /data/nemesis/ndev/settings as key=0|1 lines, readable by this app and
+ * Settings live in /data/nemesis/ndev/settings as key=value lines, readable by this app and
  * polled by the ndevd service. The app writes them with `nemesis root -c`; without NEMESIS
  * (an emulator) it uses a copy in its own folder so the screen still works as a preview.
  */
@@ -24,8 +27,6 @@ final class Ndev {
     static final String NEMESIS = "/system/xbin/nemesis";
     static final String DIR = "/data/nemesis/ndev";
     static final String SETTINGS = DIR + "/settings";
-    static final String STREAM_STATE = DIR + "/stream.state";
-    static final String STREAM_DIR = DIR + "/stream.dir";
     static final String APP_DIR = "/data/nemesis/apps/ndev";
     static final String BUNDLE = APP_DIR + "/scripts/bundle.sh";
     static final String STATUS = APP_DIR + "/bin/ndev-status.sh";
@@ -39,8 +40,16 @@ final class Ndev {
     static final String RECORD = "record_logs";
     static final String STAY_AWAKE = "stay_awake";
     static final String MUTE_SHOT = "mute_shot";
+    static final String CCNC_STYLE = "ccnc_style";
+    static final String WELCOME_SEEN = "welcome_seen";
+    static final String RECORD_CAP_MB = "record_cap_mb";
+    static final String RECORD_CAP_MIN = "record_cap_min";
     static final String[] KEYS = {WIFI, ADB_USB, ADB_TCP, OPEN_ON_BOOT, LOGCAT, RECORD, STAY_AWAKE,
-            MUTE_SHOT};
+            MUTE_SHOT, CCNC_STYLE, WELCOME_SEEN, RECORD_CAP_MB, RECORD_CAP_MIN};
+
+    /** Recording limits the service accepts; 0 is no limit. Every other key is 0 or 1. */
+    static final String[] CAPS_MB = {"0", "256", "1024", "2048"};
+    static final String[] CAPS_MIN = {"0", "15", "60"};
 
     /** NEMESIS's root daemon refuses an argument over 768 bytes (SU_MAX_ARG). */
     static final int ROOT_MAX = 700;
@@ -61,8 +70,15 @@ final class Ndev {
     static Map<String, String> defaults() {
         Map<String, String> m = new LinkedHashMap<String, String>();
         for (String k : KEYS) m.put(k, "0");
-        m.put(MUTE_SHOT, "1");
+        m.put(CCNC_STYLE, "1");
         return m;
+    }
+
+    /** The value as it may be stored: an allowed limit, or 0/1. */
+    private static String clean(String key, String value) {
+        if (RECORD_CAP_MB.equals(key)) return Arrays.asList(CAPS_MB).contains(value) ? value : "0";
+        if (RECORD_CAP_MIN.equals(key)) return Arrays.asList(CAPS_MIN).contains(value) ? value : "0";
+        return "1".equals(value) ? "1" : "0";
     }
 
     static File settingsFile(Context c) {
@@ -77,7 +93,7 @@ final class Ndev {
             if (eq <= 0) continue;
             String k = l.substring(0, eq).trim();
             String v = l.substring(eq + 1).trim();
-            if (m.containsKey(k)) m.put(k, "1".equals(v) ? "1" : "0");
+            if (m.containsKey(k)) m.put(k, clean(k, v));
         }
         return m;
     }
@@ -101,7 +117,7 @@ final class Ndev {
     /** armWifi is true only for the confirmed Wi-Fi switch itself; no other save can arm it. */
     static boolean write(Context c, Map<String, String> m, boolean armWifi) {
         StringBuilder sb = new StringBuilder();
-        for (String k : KEYS) sb.append(k).append('=').append(on(m, k) ? "1" : "0").append('\n');
+        for (String k : KEYS) sb.append(k).append('=').append(clean(k, m.get(k))).append('\n');
         if (preview()) {
             try {
                 File f = settingsFile(c);
@@ -130,7 +146,7 @@ final class Ndev {
                 cmd.append("[ -s wifi.armed ] && echo wifi=1 || echo wifi=0; ");
                 continue;
             }
-            cmd.append("echo ").append(k).append('=').append(on(m, k) ? "1" : "0").append("; ");
+            cmd.append("echo ").append(k).append('=').append(clean(k, m.get(k))).append("; ");
         }
         cmd.append("} > settings.tmp && chmod 644 settings.tmp && mv settings.tmp settings");
         // A check in progress owns wifi.run and its pause marker; switching off only disarms.
@@ -141,19 +157,23 @@ final class Ndev {
         return cmd.toString();
     }
 
-    /** The worker's last state and folder, from the root service's small state files. */
-    static String streamState(Context c) {
-        if (preview()) return "off";
-        String s = readText(new File(STREAM_STATE));
-        for (String l : s.split("\n")) {
-            if (l.startsWith("state=")) return l.substring(6).trim();
+    /** Live Key|Value state from ndev-tools.sh, or null when it could not be read. Blocks. */
+    static Map<String, String> state(Context c) {
+        String text;
+        if (preview()) {
+            text = "Service|stopped\nUsb|disconnected\nRecording|"
+                    + (on(read(c), RECORD) ? "waiting" : "off") + "\n";
+        } else {
+            Result r = exec("sh " + TOOLS + " state", 10000);
+            if (r.rc != 0) return null;
+            text = r.out;
         }
-        return "off";
-    }
-
-    static String streamDir(Context c) {
-        if (preview()) return "";
-        return readText(new File(STREAM_DIR)).trim();
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        for (String l : text.split("\n")) {
+            int bar = l.indexOf('|');
+            if (bar > 0) m.put(l.substring(0, bar).trim(), l.substring(bar + 1).trim());
+        }
+        return m.isEmpty() ? null : m;
     }
 
     static Result exec(String cmd, long ms) {
@@ -214,14 +234,14 @@ final class Ndev {
 
     static Result bundle(Context c) {
         if (preview()) return previewFail();
-        return exec("sh " + BUNDLE, 60000);
+        return exec("sh " + BUNDLE, 120000);
     }
 
     static Result status(Context c) {
         if (preview()) {
             Result r = new Result();
             r.rc = 0;
-            r.out = "#NEMESIS\nVersion|0.2.0 (preview)\nBoot|--\nHealth|Safe mode off\n"
+            r.out = "#NEMESIS\nVersion|preview\nBoot|--\nHealth|Safe mode off\n"
                     + "#LivePatch\nWrapper|Not installed\nOutputs|0 mounted, 0 farmed\nSafe mode|Off\n"
                     + "#System\nConnections|Wi-Fi off, ADB over USB off, ADB over Wi-Fi off\n"
                     + "Storage|unknown\nPackages|0 installed\nUSB drive|Not connected\nLog recording|off\n";
@@ -248,11 +268,6 @@ final class Ndev {
     static Result tool(Context c, String kind) {
         if (preview()) return previewFail();
         return exec("sh " + TOOLS + " " + kind, 30000);
-    }
-
-    static Result screenshot(Context c) {
-        if (preview()) return previewFail();
-        return exec("sh " + TOOLS + " screenshot", 20000);
     }
 
     static Result reboot(Context c) {

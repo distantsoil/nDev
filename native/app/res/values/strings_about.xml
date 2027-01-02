@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="aboutpage_title">About</string>
+    <string name="aboutpage_version">Version %1$s</string>
+    <string name="aboutpage_description">Developer tools for Hyundai, Kia and Genesis Gen5W head units: startup options, USB logs, screenshots and diagnostics.</string>
+    <string name="aboutpage_package_label">Package</string>
+    <string name="aboutpage_package" translatable="false">ndev</string>
+    <string name="aboutpage_author_label">Author</string>
+    <string name="aboutpage_author" translatable="false">Mark Crowle-Groves (distantsoil)</string>
+    <string name="aboutpage_license_label">License</string>
+    <string name="aboutpage_license" translatable="false">GNU AGPL 3.0</string>
+    <string name="aboutpage_source_label">Source</string>
+    <string name="aboutpage_source" translatable="false">https://github.com/distantsoil/nDev</string>
+    <string name="aboutpage_requires_label">Requires</string>
+    <string name="aboutpage_requires">NEMESIS 1.18.0 or later\nUSB handler 1.18.0 or later\nAndroid 4.4.2 (API 19)</string>
+
+    <string name="aboutpage_sponsor">Support nDev</string>
+    <string name="aboutpage_scan">Scan with your phone to open the sponsor page.</string>
+    <string name="aboutpage_qr">QR code for %1$s</string>
+    <string name="aboutpage_github" translatable="false">GitHub Sponsors</string>
+    <string name="aboutpage_github_url" translatable="false">github.com/sponsors/\ndistantsoil</string>
+    <string name="aboutpage_kofi" translatable="false">Ko-fi</string>
+    <string name="aboutpage_kofi_url" translatable="false">ko-fi.com/distantsoil</string>
+    <string name="aboutpage_stripe" translatable="false">Stripe</string>
+    <string name="aboutpage_stripe_url" translatable="false">donate.stripe.com/\n00wfZg3Hhgk3bV5eFw3Je00</string>
+</resources>

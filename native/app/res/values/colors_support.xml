@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- ccNC style for the Logs, About, Status and Info screens; Standard uses colors.xml. -->
+<resources>
+    <color name="support_bg">#ff0b1118</color>
+    <color name="support_header">#ff05070a</color>
+    <color name="support_card">#ff141b22</color>
+    <color name="support_button">#ff1f2933</color>
+    <color name="support_pressed">#ff2f3d4a</color>
+    <color name="support_line">#1fffffff</color>
+    <color name="support_sub">#ff9fb0bc</color>
+    <color name="support_accent">#ff4fb3e8</color>
+    <color name="support_accent_pressed">#ff8fd0f5</color>
+    <color name="support_on_accent">#ff06161c</color>
+    <color name="support_amber">#fff5b550</color>
+    <color name="support_free">#ff3a464a</color>
+</resources>

@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 # Uninstall: stop capture and Wi-Fi automation, restore ADB/logcat.
 # NEMESIS stops the service before this hook, so ndevd.sh restore does the cleanup itself.
 # NEMESIS runs this hook on an update too, with the incoming version already unpacked in its
