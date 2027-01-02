@@ -1,3 +1,5 @@
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 PYTHON ?= python3
 
 .PHONY: all app package test clean

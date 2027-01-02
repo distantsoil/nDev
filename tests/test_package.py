@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 distantsoil
+# SPDX-License-Identifier: AGPL-3.0-only
 """Checks the nDev package before it is zipped or installed."""
 from __future__ import annotations
 
@@ -35,7 +37,11 @@ def main() -> None:
                 f"{rel} uses {banned}, which the unit does not ship"
 
     with zipfile.ZipFile(ROOT / "bin/wifi-boot.jar") as helper:
-        assert b"LWifiBoot;" in helper.read("classes.dex"), "missing boot controller"
+        boot = helper.read("classes.dex")
+    assert b"LWifiBoot;" in boot, "missing boot controller"
+    assert b"nDev by distantsoil" in boot, "wifi-boot.jar is not built from this source"
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert (ROOT / "licenses/Roboto-Apache-2.0.txt").is_file(), "missing the Roboto font license"
     apk = ROOT / "app/nDev.apk"
     assert apk.is_file() and apk.stat().st_size > 1000, "build app/nDev.apk first (make app)"
     with zipfile.ZipFile(apk) as z:

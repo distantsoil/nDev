@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <!-- Shared by the Logs, Status and Info screens. -->
+    <string name="support_refresh">Refresh</string>
+    <string name="support_retry">Retry</string>
+    <string name="support_timed_out">This took too long. Try again.</string>
+    <string name="support_status_saving">Saving status to USB…</string>
+
+    <string name="logview_title">Logs · last %1$d lines</string>
+    <string name="logview_loading">Loading…</string>
+    <string name="logview_empty">This log is empty.</string>
+    <string name="logview_failed">Could not read the logs.</string>
+    <string name="logview_privacy">Not redacted: logs may contain network names and device identifiers.</string>
+    <string name="logview_copy">Copy whole log to USB</string>
+    <string name="logview_copying">Copying…</string>
+    <string name="logview_copy_started">Copying all logs to USB. Keep the drive connected.</string>
+    <string name="logview_saved">Logs saved to %1$s</string>
+    <string name="logview_copy_failed">Could not copy the logs to the USB drive.</string>
+    <string name="logview_copy_timed_out">The copy is taking longer than 5 minutes. Check the USB drive before you unplug it.</string>
+</resources>

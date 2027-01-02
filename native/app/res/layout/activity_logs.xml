@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <include layout="@layout/support_header" />
+
+    <include layout="@layout/support_note" />
+
+    <!-- Sources beside the log; LogViewerActivity puts them above it on the 8-inch screen. -->
+    <LinearLayout
+        android:id="@+id/log_body"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <ScrollView
+            android:id="@+id/log_sources_scroll"
+            android:layout_width="280dp"
+            android:layout_height="match_parent">
+            <LinearLayout
+                android:id="@+id/log_sources"
+                android:orientation="vertical"
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </ScrollView>
+        <ScrollView
+            android:id="@+id/log_scroll"
+            android:background="@color/bg2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:fillViewport="true">
+            <TextView
+                android:id="@+id/log_text"
+                android:textSize="15sp"
+                android:textColor="@color/ink"
+                android:textIsSelectable="true"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </ScrollView>
+    </LinearLayout>
+
+    <!-- The privacy notice shares the copy bar, so it is always visible and the log keeps the height. -->
+    <LinearLayout
+        android:id="@+id/log_bar"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/card"
+        android:minHeight="60dp"
+        android:paddingLeft="22dp"
+        android:paddingRight="14dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView
+            android:id="@+id/log_privacy"
+            android:text="@string/logview_privacy"
+            android:textSize="18sp"
+            android:textColor="@color/amber"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+        <Button
+            android:id="@+id/log_copy"
+            android:text="@string/logview_copy"
+            android:textSize="20sp"
+            android:textColor="@color/ink"
+            android:background="@drawable/btn_bg"
+            android:gravity="center"
+            android:singleLine="true"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:layout_marginLeft="14dp"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp" />
+    </LinearLayout>
+</LinearLayout>

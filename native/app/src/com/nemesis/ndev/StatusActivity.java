@@ -1,44 +1,29 @@
+// Copyright 2026 distantsoil
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.nemesis.ndev;
 
-import android.app.Activity;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Read-only system status, with a button that saves the same lines to a USB drive. */
-public class StatusActivity extends Activity {
-    private static final int WIDE_DP = 1000;
-
+public class StatusActivity extends SupportActivity {
     private LinearLayout rows;
-    private View noteBar;
-    private TextView noteText;
-    private TextView copyButton;
+    private View copyButton;
+    private boolean busy;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setContentView(R.layout.activity_status);
+        setUp(R.layout.activity_status, getString(R.string.status_title));
         rows = (LinearLayout) findViewById(R.id.rows);
-        noteBar = findViewById(R.id.note_bar);
-        noteText = (TextView) findViewById(R.id.note_text);
-        copyButton = (TextView) findViewById(R.id.btn_copy);
-        findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        findViewById(R.id.note_close).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                noteBar.setVisibility(View.GONE);
-            }
-        });
+        copyButton = findViewById(R.id.btn_copy);
+        copyButton.setVisibility(View.VISIBLE);
         copyButton.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 copyStatus();
@@ -52,17 +37,29 @@ public class StatusActivity extends Activity {
         load();
     }
 
-    private void load() {
-        showNote(getString(R.string.status_loading), false);
+    private void setBusy(boolean on) {
+        busy = on;
+        enable(refresh, !on);
+        enable(copyButton, !on);
+    }
+
+    @Override
+    void load() {
+        if (busy) return;
+        setBusy(true);
+        rows.removeAllViews();
+        showNote(getString(R.string.status_loading), false, false);
         new Thread(new Runnable() {
             public void run() {
                 final Ndev.Result r = Ndev.status(StatusActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        setBusy(false);
                         if (r.rc != 0 || r.out.trim().length() == 0) {
-                            showNote(getString(R.string.status_failed), true);
+                            showNote(getString(r.timedOut ? R.string.support_timed_out
+                                    : R.string.status_failed), true, true);
                         } else {
-                            noteBar.setVisibility(View.GONE);
+                            hideNote();
                             showStatus(r.out);
                         }
                     }
@@ -111,18 +108,13 @@ public class StatusActivity extends Activity {
             current.rows.add(new StatusRow(t.substring(0, bar), t.substring(bar + 1)));
         }
 
-        rows.removeAllViews();
-        if (getResources().getConfiguration().screenWidthDp >= WIDE_DP) {
-            LinearLayout cols = new LinearLayout(this);
-            cols.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout left = new LinearLayout(this);
-            left.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout right = new LinearLayout(this);
-            right.setOrientation(LinearLayout.VERTICAL);
+        if (wide) {
+            LinearLayout cols = linear(LinearLayout.HORIZONTAL);
+            LinearLayout left = linear(LinearLayout.VERTICAL);
+            LinearLayout right = linear(LinearLayout.VERTICAL);
             cols.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             cols.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            rows.addView(cols, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            rows.addView(cols, fullWidth());
             int split = balancedSplit(sections);
             for (int i = 0; i < sections.size(); i++) {
                 addSectionView(sections.get(i), i < split ? left : right);
@@ -154,93 +146,29 @@ public class StatusActivity extends Activity {
     }
 
     private void addSectionView(StatusSection section, LinearLayout target) {
-        if (section.title != null) addSection(target, section.title);
-        for (StatusRow r : section.rows) addRow(target, r.label, r.value);
-    }
-
-    private void addSection(LinearLayout target, String title) {
-        TextView v = new TextView(this);
-        v.setText(title);
-        v.setTextSize(20);
-        v.setTextColor(0xff8aa1a7);
-        v.setGravity(Gravity.BOTTOM);
-        v.setPadding(dp(22), dp(12), dp(22), dp(10));
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
-        target.addView(v);
-        addDivider(target);
-    }
-
-    private void addRow(LinearLayout target, String label, String value) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(dp(54));
-        r.setPadding(dp(22), dp(8), dp(22), dp(8));
-        TextView l = new TextView(this);
-        l.setText(label);
-        l.setTextSize(20);
-        l.setTextColor(0xff8d9a9f);
-        l.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
-        TextView v = new TextView(this);
-        v.setText(value);
-        v.setTextSize(21);
-        v.setTextColor(0xffffffff);
-        v.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f));
-        r.addView(l);
-        r.addView(v);
-        target.addView(r);
-        addDivider(target);
-    }
-
-    private void addDivider(LinearLayout target) {
-        View v = new View(this);
-        v.setBackgroundColor(0xff253033);
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        target.addView(v);
+        LinearLayout box = addSection(target, section.title);
+        for (StatusRow r : section.rows) addRow(box, r.label, r.value);
     }
 
     private void copyStatus() {
-        copyButton.setEnabled(false);
-        showNote(getString(R.string.status_loading), false);
+        if (busy) return;
+        setBusy(true);
+        showNote(getString(R.string.support_status_saving), false, false);
         new Thread(new Runnable() {
             public void run() {
                 final Ndev.Result r = Ndev.copyStatus(StatusActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        copyButton.setEnabled(true);
+                        setBusy(false);
                         String saved = firstLine(r.out, "saved=");
                         if (r.rc == 0 && saved != null) {
-                            showNote(getString(R.string.status_saved, new File(saved).getName()), false);
+                            showNote(getString(R.string.status_saved, new File(saved).getName()), false, false);
                         } else {
-                            String why = firstLine(r.out, null);
-                            showNote(why != null && why.length() > 0 ? why : getString(R.string.status_save_failed), true);
+                            showNote(failure(r, R.string.status_save_failed), true, false);
                         }
                     }
                 });
             }
         }).start();
-    }
-
-    private void showNote(String text, boolean bad) {
-        noteText.setText(text);
-        noteText.setTextColor(bad ? 0xffe9a23b : 0xffb6c1c8);
-        noteBar.setVisibility(View.VISIBLE);
-    }
-
-    private static String firstLine(String text, String prefix) {
-        if (text == null) return null;
-        for (String l : text.split("\n")) {
-            String t = l.trim();
-            if (prefix == null) {
-                if (t.length() > 0) return t;
-            } else if (t.startsWith(prefix)) {
-                return t.substring(prefix.length());
-            }
-        }
-        return null;
-    }
-
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 }

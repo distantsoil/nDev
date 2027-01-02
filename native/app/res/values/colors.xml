@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
 <resources>
     <color name="bg">#ff12181a</color>
     <color name="bg2">#ff0d1214</color>
@@ -14,9 +16,21 @@
     <color name="pbd">#ff2c3437</color>
     <color name="btn1">#ff272f33</color>
     <color name="btn2">#ff14191b</color>
+    <color name="press">#ff2b3336</color>
+    <color name="on_acc">#ff06161c</color>
+
+    <!-- ccNC style: flat dark surfaces and one cyan accent. -->
+    <color name="cc_bg">#ff0b1118</color>
+    <color name="cc_header">#ff05070a</color>
+    <color name="cc_card">#ff141b22</color>
+    <color name="cc_press">#ff222d37</color>
+    <color name="cc_line">#ff2f3b46</color>
+    <color name="cc_sub">#ff9fb0bc</color>
+    <color name="cc_acc">#ff4fb3e8</color>
+    <color name="cc_warn">#fff5b550</color>
 
     <style name="Theme.nDev" parent="@android:style/Theme.NoTitleBar.Fullscreen">
-        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowBackground">@color/cc_bg</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:fontFamily">sans-serif</item>

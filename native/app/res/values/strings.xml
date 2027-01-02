@@ -1,50 +1,146 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 distantsoil
+     SPDX-License-Identifier: AGPL-3.0-only -->
 <resources>
     <string name="app_name">nDev</string>
-    <string name="title_developer">Developer</string>
     <string name="status_title">Status</string>
     <string name="system_status">System status</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
     <string name="copy_usb">Copy to USB</string>
+    <string name="note_dismiss">Dismiss message</string>
     <string name="preview">Preview: NEMESIS is not installed, so changes are not applied.</string>
-    <string name="tab_boot">Boot</string>
-    <string name="tab_logs">Logs</string>
-    <string name="tab_diagnostics">Diagnostics</string>
-    <string name="tab_power">Power</string>
-    <string name="section_after">After restart</string>
-    <string name="section_logs">Logs</string>
-    <string name="wifi_title">Wi-Fi</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Welcome</string>
+    <string name="welcome_version">Version %1$s</string>
+    <string name="welcome_purpose">Developer tools for Gen5W: boot options, USB logs, screenshots and diagnostics.</string>
+    <string name="welcome_boot_title">Wi-Fi and Open after power-on wait for the next boot</string>
+    <string name="welcome_boot_body">Wi-Fi after restart is experimental. It can stop wireless CarPlay or Android Auto from connecting. Try it only while parked, with another way to recover the unit.</string>
+    <string name="welcome_adb_title">ADB applies now and after restart</string>
+    <string name="welcome_adb_body">ADB over USB makes USB drives unrecognized right away, for as long as it is on. ADB over Wi-Fi opens port 5555 to the local network.</string>
+    <string name="welcome_logs_title">Logs are not redacted</string>
+    <string name="welcome_logs_body">Screenshots, recordings and bundles save to the USB drive only. They can contain network names and device identifiers, so review them before sharing.</string>
+    <string name="welcome_continue">Continue</string>
+    <string name="main_about">About nDev</string>
+    <string name="main_about_sum">Version, requirements, source and support</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Dashboard</string>
+    <string name="adb_tile_title">ADB over USB / Wi-Fi</string>
+    <string name="usb_title">USB drive</string>
+    <string name="main_logs">Logs</string>
+    <string name="main_logs_sum">Read and copy logs. Not redacted.</string>
+    <string name="settings_title">All settings</string>
+    <string name="more_title">More · All settings</string>
+    <string name="more_sum">Recording limits, steering-wheel screenshot, keep screen awake, open after power-on, services, storage, network, self-test, reboot and layout style</string>
+
+    <!-- Capture -->
+    <string name="capture_title">Capture a problem</string>
+    <string name="copy_logs_title">Copy logs to USB</string>
+    <string name="copy_logs_sum">Open the log viewer to read the logs and copy them to the USB drive. Not redacted.</string>
+    <string name="prepare_title">Prepare for debugging</string>
+    <string name="prepare_sum">Open All settings for ADB and Wi-Fi. ADB over USB blocks USB drives right away.</string>
+    <string name="progress_keep">Keep the USB drive connected. This can take a couple of minutes and cannot be cancelled. You can leave this screen.</string>
+    <string name="progress_elapsed">Elapsed %s</string>
+    <string name="progress_saved">Saved</string>
+    <string name="progress_failed">Not saved</string>
+    <string name="progress_review">Bundles are not redacted. Review the files before sharing them.</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Settings groups -->
+    <string name="group_appearance">Appearance</string>
+    <string name="group_after">After restart</string>
+    <string name="group_logs">Logs</string>
+    <string name="group_diagnostics">Diagnostics</string>
+    <string name="group_power">Power</string>
+
+    <!-- Live state -->
+    <string name="live_title">Live status</string>
+    <string name="service_title">nDev service</string>
+    <string name="service_running">Running</string>
+    <string name="service_stopped">Not running</string>
+    <string name="service_stopped_sum">The nDev service is not running. Changes are saved but not applied until it starts.</string>
+    <string name="state_failed">Could not read the live state. Saved settings are shown.</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="state_off_next">Off · next boot</string>
+    <string name="state_armed">Armed for next boot</string>
+    <string name="state_paused">Paused · next boot</string>
+    <string name="state_checking">Checking…</string>
+    <string name="state_unknown">Unknown</string>
+    <string name="state_saving">Saving…</string>
+    <string name="state_waiting">Saved · waiting</string>
+    <string name="state_stopping">Turning off…</string>
+    <string name="service_waiting">Saved. Waiting for the nDev service to turn it on.</string>
+
+    <string name="layout_title">Layout style</string>
+    <string name="layout_sum">ccNC style is flat, with Roboto and a blue accent. Applies right away.</string>
+    <string name="layout_standard">Standard</string>
+    <string name="layout_ccnc">ccNC style</string>
+
+    <string name="wifi_title">Wi-Fi after restart</string>
     <string name="wifi_sum">Try once at startup. Skip busy hotspots. Changes apply next boot.</string>
     <string name="wifi_ip">IP %1$s · Changes apply next boot.</string>
-    <string name="wifi_paused">Start not confirmed. Switch off and on to retry next boot.</string>
-    <string name="wifi_paused_ip">IP %1$s · Automatic startup paused. Switch off and on to retry.</string>
+    <string name="wifi_paused">Start not confirmed.</string>
+    <string name="wifi_retry">Switch off and on to retry next boot.</string>
     <string name="wifi_checking">Checking Wi-Fi startup…</string>
+    <string name="wifi_checking_sum">The check finishes on its own. Changes apply next boot.</string>
+
+    <string name="adb_on">On · now and after restart</string>
+    <string name="adb_active">On · active</string>
+    <string name="adb_outside">Turned on outside nDev, so nDev leaves it on.</string>
+    <string name="adb_both">Applies now and after restart · USB %1$s · Wi-Fi %2$s</string>
+    <string name="adb_word_on">on</string>
+    <string name="adb_word_off">off</string>
     <string name="adb_usb_title">ADB over USB</string>
-    <string name="adb_usb_sum">Keep ADB on the USB port after every restart. USB drives are not recognized while it is on.</string>
+    <string name="adb_usb_sum">Applies now and after restart. USB drives are not recognized while it is on.</string>
     <string name="adb_tcp_title">ADB over Wi-Fi</string>
-    <string name="adb_tcp_sum">Keep ADB on port 5555 after every restart. Needs Wi-Fi; wireless projection may not work.</string>
+    <string name="adb_tcp_sum">Applies now and after restart. Needs Wi-Fi; wireless projection may not work.</string>
+    <string name="adb_tcp_ip">Connect to %1$s:5555. Wireless projection may not work.</string>
+
     <string name="open_title">Open after power-on</string>
-    <string name="open_sum">Off by default. Open Developer automatically after the unit powers on.</string>
+    <string name="open_sum">Open nDev automatically after the unit powers on. Changes apply next boot.</string>
+
+    <string name="usb_connected">Connected</string>
+    <string name="usb_none">Not connected</string>
+    <string name="usb_unavailable">Unavailable</string>
+    <string name="usb_sum">Screenshots, logs and bundles save only to USB.</string>
+    <string name="usb_free">%1$s free</string>
+    <string name="usb_blocked">ADB over USB is on, so USB drives are not recognized.</string>
+
     <string name="record_title">Record logs to USB</string>
     <string name="record_sum">Write logcat and kernel logs to the USB drive</string>
-    <string name="logs_helper">Hold the steering-wheel Mute button for 2 seconds to take a screenshot to the USB drive.</string>
-    <string name="mute_shot_title">Steering-wheel screenshot</string>
-    <string name="mute_shot_sum">Hold Mute for 2 seconds to take a screenshot. Saves to the USB drive only, never to internal storage.</string>
-    <string name="confirm_mute_shot_on_title">Enable the steering-wheel screenshot shortcut?</string>
-    <string name="confirm_mute_shot_on_detail">Holding the steering-wheel Mute button for 2 seconds takes a screenshot and saves it to the USB drive only. It is never saved to internal storage.</string>
+    <string name="record_starting">Starting…</string>
+    <string name="record_stopping">Stopping…</string>
     <string name="record_waiting">Waiting for a USB drive</string>
-    <string name="record_low">Stopped: the USB drive has less than 256 MB free</string>
-    <string name="record_recording">Recording to %s on the USB drive</string>
-    <string name="screenshot_title">Screenshot to USB</string>
-    <string name="screenshot_sum">Save a PNG screenshot to the USB drive</string>
-    <string name="screenshot_delay">Screenshot in 5 seconds…</string>
-    <string name="screenshot_saving">Saving the screenshot…</string>
-    <string name="screenshot_saved">Screenshot saved to %s</string>
-    <string name="screenshot_failed">Could not save the screenshot.</string>
+    <string name="record_waiting_sum">Recording starts when a USB drive is connected.</string>
+    <string name="record_active">Recording</string>
+    <string name="record_recording">Recording to %1$s on the USB drive</string>
+    <string name="record_stopped">Stopped: low space</string>
+    <string name="record_low">The USB drive has less than 256 MB free.</string>
+    <string name="record_capped">Stopped: recording limit reached</string>
+    <string name="record_capped_sum">Switch recording off and on to start a new one.</string>
+    <string name="record_stop_title">Stop recording</string>
+    <string name="record_stop_sum">Turn off recording now. Wait for Off before unplugging the USB drive.</string>
+    <string name="record_stop_button">Stop</string>
+    <string name="cap_mb_title">Recording size limit</string>
+    <string name="cap_mb_sum">Stop when the recording folder reaches this size.</string>
+    <string name="cap_min_title">Recording time limit</string>
+    <string name="cap_min_sum">Stop this long after recording starts.</string>
+    <string name="cap_none">No limit</string>
+    <string name="cap_256mb">256 MB</string>
+    <string name="cap_1gb">1 GB</string>
+    <string name="cap_2gb">2 GB</string>
+    <string name="cap_15min">15 min</string>
+    <string name="cap_60min">60 min</string>
+
+    <string name="mute_shot_title">Steering-wheel screenshot</string>
+    <string name="mute_shot_sum">Hold Mute for 2 seconds on any screen, then let go, to take a screenshot. Saves to the USB drive only, never to internal storage.</string>
+    <string name="mute_shot_last">Last screenshot: %1$s</string>
     <string name="bundle_title">Diagnostic bundle</string>
-    <string name="bundle_sum">Save logs, settings and device details to the USB drive</string>
-    <string name="status_sum">Version, LivePatch, health, storage and connections</string>
+    <string name="bundle_sum">Save logs, settings and device info to USB</string>
+    <string name="status_sum">Version, health, storage and connections</string>
     <string name="services_title">Services</string>
     <string name="services_sum">List NEMESIS services and their state</string>
     <string name="storage_title">Storage</string>
@@ -60,16 +156,20 @@
     <string name="reboot_button">Reboot</string>
     <string name="save">Save</string>
     <string name="run">Run</string>
-    <string name="confirm_wifi_on_title">Try Wi-Fi at startup?</string>
-    <string name="confirm_wifi_on_detail">Starting next boot, nDev may stop an idle projection hotspot. Wireless CarPlay and Android Auto may be unavailable. A failed switch pauses future attempts. With USB connected, nDev saves a radio log and system logs.</string>
-    <string name="confirm_adb_usb_on_title">Keep ADB over USB on after a restart?</string>
-    <string name="confirm_adb_usb_on_detail">While ADB over USB is on, USB drives are not recognized. Use a male-to-male USB cable to a computer.</string>
-    <string name="confirm_adb_tcp_on_title">Keep ADB over Wi-Fi on after a restart?</string>
-    <string name="confirm_adb_tcp_on_detail">Needs Wi-Fi. Wireless projection may not work, and the unit accepts ADB connections from the local network on port 5555.</string>
-    <string name="confirm_open_on_title">Open Developer after power-on?</string>
-    <string name="confirm_open_on_detail">Developer will open automatically after Android finishes booting. Leave this off to keep the stock screen at startup.</string>
+
+    <!-- Confirmations, shown only when turning something on -->
+    <string name="confirm_wifi_on_title">Turn on Wi-Fi after restart?</string>
+    <string name="confirm_wifi_on_detail">Starting next boot, nDev may stop an idle projection hotspot. Wireless CarPlay and Android Auto may be unavailable. A failed switch pauses future attempts. With USB connected, nDev saves a radio log, and system logs if it changed the radio.</string>
+    <string name="confirm_adb_usb_on_title">Turn on ADB over USB?</string>
+    <string name="confirm_adb_usb_on_detail">Applies now and after restart. USB drives stop being recognized right away, so screenshots, logs and bundles cannot be saved while it is on. Use a male-to-male USB cable to a computer.</string>
+    <string name="confirm_adb_tcp_on_title">Turn on ADB over Wi-Fi?</string>
+    <string name="confirm_adb_tcp_on_detail">Applies now and after restart. Needs Wi-Fi. Wireless projection may not work, and the unit accepts ADB connections from the local network on port 5555.</string>
+    <string name="confirm_open_on_title">Open nDev after power-on?</string>
+    <string name="confirm_open_on_detail">Starting next boot, nDev opens automatically after Android finishes booting. Leave this off to keep the stock screen at startup.</string>
     <string name="confirm_record_on_title">Record logs to the USB drive?</string>
-    <string name="confirm_record_on_detail">Logs can fill the drive; there is no rotation. Unplugging while recording can lose the last couple of seconds.</string>
+    <string name="confirm_record_on_detail">Logs are not redacted and can fill the drive; there is no rotation. Set a size or time limit to stop automatically. Unplugging while recording can lose the last couple of seconds.</string>
+    <string name="confirm_mute_shot_on_title">Turn on the steering-wheel screenshot?</string>
+    <string name="confirm_mute_shot_on_detail">Hold the steering-wheel Mute button for 2 seconds, then let go. The screenshot is saved to the USB drive only. It is never saved to internal storage.</string>
     <string name="confirm_selftest_title">Run the LivePatch self-test?</string>
     <string name="confirm_selftest_detail">Checks the LivePatch wrapper and mounts without changing them.</string>
     <string name="confirm_stay_awake_on_title">Keep the screen awake?</string>
@@ -77,13 +177,19 @@
     <string name="confirm_reboot_title">Reboot the unit?</string>
     <string name="confirm_reboot_detail">Wi-Fi and ADB stop until the unit boots again.</string>
     <string name="turn_on">Turn On</string>
-    <string name="turn_off">Turn Off</string>
     <string name="cancel">Cancel</string>
+
+    <!-- Results -->
     <string name="applied">Saved.</string>
     <string name="save_failed">Could not save the setting.</string>
+    <string name="still_saving">Still saving the last change. Try again in a moment.</string>
+    <string name="job_running">Wait for the current action to finish.</string>
+    <string name="timed_out">No answer in time. The unit may still be finishing; wait a minute before trying again.</string>
+    <string name="exit_code">Exit code %1$d</string>
     <string name="bundle_started">Saving the diagnostic bundle…</string>
     <string name="bundle_saved">Diagnostic bundle saved to %s</string>
     <string name="bundle_failed">Could not save the diagnostic bundle.</string>
+    <string name="selftest_started">Running the LivePatch self-test…</string>
     <string name="selftest_ok">LivePatch self-test passed.</string>
     <string name="selftest_failed">LivePatch self-test failed.</string>
     <string name="storage_data_label">Data</string>
