@@ -43,6 +43,7 @@ SVC=${NDEV_SVC:-/system/bin/svc}
 DUMPSYS=${NDEV_DUMPSYS:-/system/bin/dumpsys}
 LOGCAT=${NDEV_LOGCAT:-/system/bin/logcat}
 DMESG=${NDEV_DMESG:-dmesg}
+CAT=${NDEV_CAT:-/system/bin/cat}
 WIFI_WINDOW=${NDEV_WIFI_WINDOW:-300}
 DF=${NDEV_DF:-df}
 LS=${NDEV_LS:-ls}
@@ -67,6 +68,7 @@ radio_pid=""
 events_pid=""
 crash_pid=""
 kmsg_pid=""
+retry_in=0
 hotkey_pid=""
 ap_tried=""
 
@@ -568,15 +570,76 @@ apply_stay_awake() {
     fi
 }
 
+# The file a log goes on in: path without .log. A file that is already large is left alone,
+# because FAT32 ends a file at 4 GB.
+log_part() {
+    part=$1.log
+    n=1
+    while [ -e "$part" ] && [ "$(size_kb "$part")" -ge 1000000 ]; do
+        n=$((n + 1))
+        part=$1-$n.log
+    done
+    echo "$part"
+}
+
 kernel_stream() {
     KMSG=${NDEV_KMSG:-/dev/kmsg}
-    echo "=== kernel $(date) ===" >> "$1/kernel.log"
-    dmesg >> "$1/kernel.log" 2>>"$1/09-errors.log"
+    kmsg_pid=""
+    klog=$(log_part "$1/kernel")
+    echo "=== kernel $(date) ===" >> "$klog"
+    "$DMESG" >> "$klog" 2>>"$1/09-errors.log"
     if [ -r "$KMSG" ]; then
-        echo "=== kernel stream $(date) ===" >> "$1/kernel.log"
-        cat "$KMSG" >> "$1/kernel.log" 2>>"$1/09-errors.log" &
+        echo "=== kernel stream $(date) ===" >> "$klog"
+        # By path: the unit's shell has its own cat, which would run as "sh" and survive stop_stream.
+        "$CAT" "$KMSG" >> "$klog" 2>>"$1/09-errors.log" &
         kmsg_pid=$!
     fi
+}
+
+# Starts one log of a recording: folder, log name.
+start_log() {
+    if [ "$2" = kernel ]; then
+        kernel_stream "$1"
+        return
+    fi
+    fmt=threadtime
+    [ "$2" != events ] || fmt=time
+    "$LOGCAT" -b "$2" -v "$fmt" >> "$(log_part "$1/$2")" 2>>"$1/09-errors.log" &
+    case "$2" in
+        main) main_pid=$! ;;
+        system) sys_pid=$! ;;
+        radio) radio_pid=$! ;;
+        events) events_pid=$! ;;
+        crash) crash_pid=$! ;;
+    esac
+}
+
+save_pids() {
+    echo "$STREAM_ID $main_pid $sys_pid $radio_pid $events_pid $crash_pid $kmsg_pid" > "$SP"
+    chmod 644 "$SP" 2>/dev/null
+}
+
+# Starts logs again that ended while others go on, at most every 30 passes: recording folder.
+# False while an Android log stays down. The kernel log does not count: each try saves a dmesg.
+watch_streams() {
+    [ "$retry_in" -le 0 ] || retry_in=$((retry_in - 1))
+    ended=""
+    lost=0
+    for s in "main:$main_pid" "system:$sys_pid" "radio:$radio_pid" "events:$events_pid" \
+        "crash:$crash_pid" "kernel:$kmsg_pid"; do
+        p=${s#*:}
+        [ "$p" != - ] || continue
+        [ -z "$p" ] || [ ! -d "/proc/$p" ] || continue
+        s=${s%%:*}
+        ended="$ended $s"
+        [ "$s" = kernel ] || lost=1
+    done
+    [ -n "$ended" ] || return 0
+    [ "$retry_in" -eq 0 ] || return "$lost"
+    retry_in=30
+    echo "$(date): log ended, starting it again:$ended" >> "$1/09-errors.log"
+    for s in $ended; do start_log "$1" "$s"; done
+    save_pids
 }
 
 # Every input device that has a mute key; the steering wheel reports KEY_K.
@@ -728,27 +791,18 @@ start_stream() {
             echo "crash.log   crash buffer"
         fi
         echo "kernel.log  dmesg snapshot, then /dev/kmsg while readable"
+        echo
+        echo "A log that ends early is started again and noted in 09-errors.log. It can then repeat"
+        echo "some lines, and after about 1 GB it goes on in a new file, such as main-2.log."
     } > "$dir/00-README.txt"
     echo "nDev log capture started $(date)" > "$dir/00-started.txt"
     echo "run as: $(id)" >> "$dir/00-started.txt"
 
-    /system/bin/logcat -b main -v threadtime >> "$dir/main.log" 2>>"$dir/09-errors.log" &
-    main_pid=$!
-    /system/bin/logcat -b system -v threadtime >> "$dir/system.log" 2>>"$dir/09-errors.log" &
-    sys_pid=$!
-    /system/bin/logcat -b radio -v threadtime >> "$dir/radio.log" 2>>"$dir/09-errors.log" &
-    radio_pid=$!
-    /system/bin/logcat -b events -v time >> "$dir/events.log" 2>>"$dir/09-errors.log" &
-    events_pid=$!
     crash_pid="-"
-    if [ "$crash_ok" = 1 ]; then
-        /system/bin/logcat -b crash -v threadtime >> "$dir/crash.log" 2>>"$dir/09-errors.log" &
-        crash_pid=$!
-    fi
-    kernel_stream "$dir"
-
-    echo "$STREAM_ID $main_pid $sys_pid $radio_pid $events_pid $crash_pid $kmsg_pid" > "$SP"
-    chmod 644 "$SP" 2>/dev/null
+    for s in main system radio events; do start_log "$dir" "$s"; done
+    [ "$crash_ok" = 0 ] || start_log "$dir" crash
+    start_log "$dir" kernel
+    save_pids
     # Uptime, not the date: the clock can jump by years when the unit sets it after boot.
     uptime_s > "$SB"
     sync
@@ -792,12 +846,18 @@ record_step() {
         elif is_low_space "$root"; then
             stop_stream
             set_state low_space
+        elif [ ! -d "$(cat "$SD" 2>/dev/null)" ]; then
+            # The folder or its marker is gone, or the drive was swapped: the next pass starts a new one.
+            stop_stream
+            set_state waiting
         elif record_capped "$(cat "$SD" 2>/dev/null)"; then
             stop_stream
             sync
             set_state capped
-        else
+        elif watch_streams "$(cat "$SD" 2>/dev/null)"; then
             set_state recording
+        else
+            set_state partial
         fi
     elif [ -z "$root" ]; then
         set_state waiting

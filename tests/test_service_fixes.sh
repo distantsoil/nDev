@@ -227,23 +227,26 @@ usb_root() { [ -z "$usb" ] || echo "$usb"; }
 is_low_space() { [ "$low" = 1 ]; }
 stream_alive() { [ -e "$D/live" ]; }
 stop_stream() { rm -f "$D/live" "$SB"; }
-start_stream() { echo "$1/rec" > "$SD"; uptime_s > "$SB"; : > "$D/live"; starts=$((starts + 1)); }
+start_stream() { mkdir -p "$1/rec"; echo "$1/rec" > "$SD"; uptime_s > "$SB"; : > "$D/live"; starts=$((starts + 1)); }
 size_kb() { [ "$1" = "$usb/rec" ] || fail "measured '$1'"; echo "$kb"; }
+watch_streams() { [ "$1" = "$usb/rec" ] || fail "watched '$1'"; [ "$down" = 0 ]; }
 clock() { echo "$1.50 7.00" > "$NDEV_UPTIME"; }
 step() { # record_logs, expected state, what
     record_step "$1"
     [ "$(cat "$ST")" = "state=$2" ] || fail "$3: $(cat "$ST") instead of $2"
 }
-usb=/usb; low=0; kb=100; starts=0; clock 1000
+usb=$D/usb; low=0; kb=100; starts=0; down=0; clock 1000
 
 echo record_cap_mb=256 > "$S"
 step 1 recording "start"
 kb=262143; step 1 recording "just under the size limit"
+down=1; step 1 partial "one log down"
+down=0; step 1 recording "log back"
 kb=262144; step 1 capped "size limit"
 [ ! -e "$D/live" ] && [ -e "$SD" ] || fail "limit did not stop the capture or lost the folder"
 echo record_cap_mb=0 > "$S"; step 1 capped "limit removed without switching off"
 usb=""; step 1 capped "drive unplugged at the limit"
-usb=/usb; step 1 capped "drive back at the limit"
+usb=$D/usb; step 1 capped "drive back at the limit"
 [ "$starts" = 1 ] || fail "restarted at the limit"
 step 0 off "switched off"
 [ ! -e "$SD" ] || fail "switched off but kept the folder"
@@ -261,12 +264,82 @@ kb=99999999; step 1 recording "limits that are not offered"
 echo record_cap_mb=256 > "$S"
 low=1; step 1 low_space "free-space floor"
 low=0; kb=1; step 1 recording "space again"
+for gone in "$SD" "$usb/rec"; do
+    n=$starts
+    rm -r "$gone"; step 1 waiting "$gone is gone"
+    [ ! -e "$D/live" ] || fail "logs go on without $gone"
+    step 1 recording "new recording after $gone"
+    [ "$starts" = $((n + 1)) ] || fail "no new recording after $gone"
+done
 usb=""; step 1 waiting "drive unplugged"
 EOF
 rm -rf "$DATA"
 mkdir -p "$DATA"
 NDEV_DATA_DIR="$DATA" NDEV_PATH="$PATH" NDEV_BOOT_FILE=/dev/null NDEV_UPTIME="$TMP/uptime" \
     sh "$TMP/record.test" "$FUNCS" || fail "recorder checks"
+
+# A log that ends while others go on is noted and started again, with real processes.
+cat > "$BIN/logcat" <<'EOF'
+#!/bin/sh
+echo "$2 line"
+[ ! -e "$BROKEN.$2" ] || exit 1
+exec sleep 60
+EOF
+echo 'echo snapshot' > "$BIN/dmesg"
+chmod +x "$BIN/logcat" "$BIN/dmesg"
+mkfifo "$TMP/kmsg"
+cat > "$TMP/watch.test" <<'EOF'
+. "$1"
+REC=$2
+fail() { echo "FAIL: log watch: $*" >&2; exit 1; }
+size_kb() { case "$1" in "$big") echo 1000000 ;; *) echo 1 ;; esac; }
+all() { echo "$main_pid $sys_pid $radio_pid $events_pid $crash_pid $kmsg_pid"; }
+end() { kill "$1"; wait "$1" 2>/dev/null; }
+trap 'kill $main_pid $sys_pid $radio_pid $events_pid $kmsg_pid $holder 2>/dev/null' EXIT
+sleep 60 > "$NDEV_KMSG" & holder=$! # Keeps the stand-in kernel stream open.
+big=none
+crash_pid=-
+cat() { command cat "$@"; } # Like the unit's shell, which has its own cat.
+for s in main system radio events kernel; do start_log "$REC" "$s"; done
+save_pids
+sleep 1
+case "$(tr '\0' ' ' < "/proc/$kmsg_pid/cmdline")" in
+    "cat "*|*"/cat "*) ;;
+    *) fail "the kernel stream is not cat, so stop would leave it running" ;;
+esac
+before=$(all)
+watch_streams "$REC" || fail "all running but reported down"
+[ "$(all)" = "$before" ] && [ ! -s "$REC/09-errors.log" ] || fail "touched running logs"
+
+end "$main_pid"
+watch_streams "$REC" || fail "first restart reported down"
+[ -d "/proc/$main_pid" ] && [ "$(all)" != "$before" ] || fail "main not started again"
+case "$(cat "$SP")" in *" $(all)") ;; *) fail "new PID not saved, so stop would miss it" ;; esac
+case "$(cat "$REC/09-errors.log")" in *"again: main") ;; *) fail "restart not noted" ;; esac
+
+end "$radio_pid"
+if watch_streams "$REC"; then fail "radio down but reported fine before the retry"; fi
+: > "$BROKEN.radio"
+retry_in=1; watch_streams "$REC" || fail "retry reported down"
+sleep 1
+if watch_streams "$REC"; then fail "radio keeps ending but reported fine"; fi
+rm "$BROKEN.radio"
+retry_in=1; watch_streams "$REC"; sleep 1
+watch_streams "$REC" || fail "radio back but reported down"
+
+end "$kmsg_pid"
+watch_streams "$REC" || fail "kernel stream counts as a lost log"
+retry_in=1; watch_streams "$REC"
+[ "$(grep -c snapshot "$REC/kernel.log")" = 2 ] && [ -d "/proc/$kmsg_pid" ] || fail "no new kernel snapshot and stream"
+
+big=$REC/main.log
+end "$main_pid"; retry_in=0; watch_streams "$REC"; sleep 1
+[ -s "$REC/main-2.log" ] || fail "full file was used again"
+EOF
+rm -rf "$DATA"
+mkdir -p "$DATA" "$TMP/watch"
+BROKEN="$TMP/broken" NDEV_DATA_DIR="$DATA" NDEV_PATH="$PATH" NDEV_BOOT_FILE=/dev/null NDEV_LOGCAT="$BIN/logcat" \
+    NDEV_DMESG="$BIN/dmesg" NDEV_KMSG="$TMP/kmsg" NDEV_CAT="$(command -v cat)" sh "$TMP/watch.test" "$FUNCS" "$TMP/watch" || fail "log watch checks"
 
 # stay_awake: capture prior value once, restore it on disable.
 rm -rf "$DATA"

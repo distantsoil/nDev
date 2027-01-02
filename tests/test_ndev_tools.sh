@@ -341,7 +341,7 @@ for old in "bootB 4243" "bootA 4242" "bootB " ""; do # Gone, from an earlier boo
     echo "$old" > "$LIVE/service.alive"
     contains "$(live_state)" "Service|stopped" || fail "counts as running: '$old'"
 done
-for st in waiting low_space capped; do
+for st in waiting partial low_space capped; do
     echo "state=$st" > "$LIVE/stream.state"
     contains "$(live_state)" "Recording|$st" || fail "recording state $st not shown"
 done
@@ -499,8 +499,13 @@ echo "Wi-Fi was already on." > "$LIVE/wifi.reason"
 status() {
     NDEV_DATA_DIR="$LIVE" NDEV_PATH="$PATH" NDEV_LS="$BIN/ls" NDEV_PROC="$TMP/procfs" NDEV_NET="$TMP/net" \
         NDEV_PROC_MOUNTS="$TMP/mounts_status" NDEV_STATIONS="$TMP/stations" NDEV_SETTINGS="$BIN/settings" \
-        NDEV_IPTABLES="$BIN/iptables" sh "$ROOT/bin/ndev-status.sh" "$@"
+        NDEV_IPTABLES="$BIN/iptables" NDEV_TEE="$TMP/tee" sh "$ROOT/bin/ndev-status.sh" "$@"
 }
+mkdir -p "$TMP/tee"
+contains "$(status)" "TEE device|Not listed" || fail "TEE found without a device"
+mkdir "$TMP/tee/tee0"
+# Opening it can start a log dump that resets the board.
+if grep -rn '/dev/tee' "$ROOT/bin" "$ROOT/svc" "$ROOT/scripts" "$ROOT/native/app/src"; then fail "nDev must not touch the TEE device"; fi
 out=$(status) || fail "status failed"
 while IFS= read -r line; do
     case "
@@ -523,6 +528,7 @@ Update backup|Present, version 1.18.0
 Wrapper|Installed
 Outputs|1 mounted, 1 farmed
 Safe mode|Off
+TEE device|Listed
 #System
 Connections|Wi-Fi on, ADB over USB on, ADB over Wi-Fi on
 Storage|639 MB free on /data

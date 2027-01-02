@@ -450,7 +450,7 @@ state_text() {
 
     rec=$(marker stream.state)
     rec=${rec#state=}
-    case "$rec" in waiting|recording|low_space|capped) ;; *) rec=off ;; esac
+    case "$rec" in waiting|recording|partial|low_space|capped) ;; *) rec=off ;; esac
     kv Recording "$rec"
     dir=$(marker stream.dir)
     size=""
@@ -640,8 +640,9 @@ logs_read() {
             oldifs=$IFS
             IFS=$NL # File names may hold spaces.
             set --
-            for f in main.log system.log crash.log kernel.log; do
-                [ ! -s "$dir/$f" ] || set -- "$@" "$dir/$f"
+            for b in main system crash kernel; do
+                f=$(last_of "$dir/$b.log" "$dir/$b"-*.log) # The newest part of a long log.
+                [ ! -s "$f" ] || set -- "$@" "$f"
             done
             IFS=$oldifs
             none="No recorded logs on the USB drive."

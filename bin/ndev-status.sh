@@ -19,6 +19,7 @@ PROC=${NDEV_PROC:-/proc}
 PROC_MOUNTS=${NDEV_PROC_MOUNTS:-/proc/mounts}
 NET=${NDEV_NET:-/sys/class/net}
 STATIONS=${NDEV_STATIONS:-/data/misc/wifi/all_sta.list}
+TEE=${NDEV_TEE:-/sys/class/tee}
 TOOLS="${0%/*}/ndev-tools.sh"
 mkdir -p "$D" 2>/dev/null
 
@@ -338,8 +339,18 @@ custom_chains() {
     done
 }
 
+# Only whether Linux lists a TEE device; the name does not tell whether it is OP-TEE. NEVER open that
+# device or ask OP-TEE for its log: the dump does not stop by itself and usually resets the whole board.
+tee_state() {
+    for f in "$TEE"/tee*; do
+        [ ! -e "$f" ] || { echo Listed; return; }
+    done
+    echo "Not listed"
+}
+
 platform_text() {
     echo "#Platform"
+    echo "TEE device|$(tee_state)"
     echo "Interfaces|$(interfaces | csv)"
     echo "Saved Wi-Fi|$(saved_radio wifi_on)"
     echo "Saved hotspot|$(saved_radio wifi_ap_on)"
